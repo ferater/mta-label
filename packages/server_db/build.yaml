@@ -1,0 +1,15 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        enabled: false
+      drift_dev:analyzer:
+        enabled: true
+        options: &options
+          sql:
+            dialects:
+              - sqlite
+              - postgres
+      drift_dev:modular:
+        enabled: true
+        options: *options

@@ -1,0 +1,24 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+.DS_Store
+
+# Generated DB runtime artifacts
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# Third-party vendor PDF manuals (kept locally, not committed)
+resmi_dokumanlar/
+
+# Coverage
+coverage/

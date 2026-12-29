@@ -1,0 +1,24 @@
+name: mta_label_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+workspace:
+  - packages/core_contracts
+  - packages/label_domain
+  - packages/label_raster
+  - packages/compiler_zpl
+  - packages/compiler_tspl
+  - packages/compiler_easyplug
+  - packages/compiler_pdf
+  - packages/transport_tcp
+  - packages/data_sources
+  - packages/api_contracts
+  - packages/server_db
+  - apps/print_server
+  - apps/studio_app
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

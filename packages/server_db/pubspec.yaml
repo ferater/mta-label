@@ -1,0 +1,20 @@
+name: mta_server_db
+description: Modular Drift database layer (SQLite WAL default + PostgreSQL multi-dialect) for MTA-Label server.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  drift: ^2.32.0
+  mta_core_contracts: any
+  mta_label_domain: any
+  sqlite3: ^3.0.0
+
+dev_dependencies:
+  build_runner: any
+  drift_dev: ^2.32.0
+  lints: ^6.0.0
+  test: ^1.26.0

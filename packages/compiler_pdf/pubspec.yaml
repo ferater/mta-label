@@ -1,0 +1,18 @@
+name: mta_compiler_pdf
+description: Pure-Dart PDF & multi-up A4 sheet label compiler with Unicode TTF and vector barcodes.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  barcode: ^2.2.9
+  mta_core_contracts: any
+  mta_label_domain: any
+  pdf: ^3.11.3
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

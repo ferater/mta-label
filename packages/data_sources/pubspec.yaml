@@ -1,0 +1,18 @@
+name: mta_data_sources
+description: Modular data source adapters for CSV, Excel (XLSX), and JSON label data binding.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  csv: ^6.0.0
+  excel_plus: ^1.0.0
+  mta_core_contracts: any
+  mta_label_domain: any
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0

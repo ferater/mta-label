@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="MTA-Label — Cross-Platform Etiket Tasarım ve Sürücüsüz Yazdırma Stüdyosu">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>MTA-Label Studio</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #0f172a; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    #mta-loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0f172a; z-index: 9999; }
+    #mta-loader .spinner { width: 32px; height: 32px; border: 3px solid #334155; border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="mta-loader">
+    <div class="spinner"></div>
+    <div style="font-size: 14px; letter-spacing: 0.04em;">MTA-Label Studio yükleniyor...</div>
+  </div>
+  <script>
+    // Evict any legacy Flutter service workers so updated builds never hit cache skew
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (r) { r.unregister(); });
+      });
+    }
+
+    // Block native browser right-click menu on the 2D canvas synchronously
+    // (keep native copy/paste menu inside real text input / textarea fields)
+    window.addEventListener('contextmenu', function (e) {
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      var isEditable = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
+      if (!isEditable) {
+        e.preventDefault();
+      }
+    }, true);
+
+    // Desktop-class 2D editor hooks: prevent browser zoom/save/print interception
+    window.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    window.addEventListener('keydown', function (e) {
+      var key = (e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (key === 's' || key === 'p')) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('mta-loader');
+      if (el) el.remove();
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

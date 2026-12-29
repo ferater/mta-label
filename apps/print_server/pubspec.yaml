@@ -1,0 +1,33 @@
+name: mta_print_server
+description: Self-hosted LAN Dart server with REST API, WebSocket live updates, Flutter Web host, and built-in TCP 9100 Print Bridge.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  mime: ^2.0.0
+  mta_api_contracts: any
+  mta_compiler_easyplug: any
+  mta_compiler_pdf: any
+  mta_compiler_tspl: any
+  mta_compiler_zpl: any
+  mta_core_contracts: any
+  mta_data_sources: any
+  mta_label_domain: any
+  mta_label_raster: any
+  mta_server_db: any
+  mta_transport_tcp: any
+  path: ^1.9.1
+  shelf: ^1.4.2
+  shelf_router: ^1.1.4
+  shelf_static: ^1.2.1
+  shelf_web_socket: ^3.0.0
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  http: ^1.3.0
+  lints: ^6.0.0
+  test: ^1.26.0

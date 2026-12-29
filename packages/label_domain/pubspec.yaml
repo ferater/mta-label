@@ -1,0 +1,12 @@
+name: mta_label_domain
+description: Pure-Dart immutable label domain model, micrometer units, Base-to-Variant inheritance, GS1-128 validation, and ResolvedLabel IR.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0
