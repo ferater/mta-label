@@ -303,11 +303,20 @@ void main() {
     await tester.pump();
     expect(find.text('URN-0013'), findsWidgets);
 
-    // Base Templates tab has Settings / Printer assignment and Etiket Ekle button
+    // Base Templates tab has Settings / Printer assignment, Etiket Ekle, and Delete button with cascade warning
     await tester.tap(find.text('Şablonlar'));
     await tester.pumpAndSettle();
     expect(find.text('Ayarlar / Yazıcı'), findsWidgets);
     expect(find.text('Etiket Ekle'), findsWidgets);
+    expect(find.byTooltip('Şablonu Sil'), findsWidgets);
+
+    // Open delete confirmation dialog and verify red warning for linked labels, then cancel cleanly
+    await tester.tap(find.byTooltip('Şablonu Sil').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Base Şablonu Sil'), findsOneWidget);
+    expect(find.textContaining('DİKKAT: Bu şablona bağlı'), findsOneWidget);
+    await tester.tap(find.text('İptal'));
+    await tester.pumpAndSettle();
 
     // Labels tab creates a new label cleanly without silent failure
     await tester.tap(find.text('Etiketler'));

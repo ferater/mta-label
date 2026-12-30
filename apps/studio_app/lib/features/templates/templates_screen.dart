@@ -40,9 +40,15 @@ class TemplatesScreen extends ConsumerWidget {
           const SizedBox(width: 12),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: ws.baseTemplates.length,
+      body: ws.baseTemplates.isEmpty
+          ? const Center(
+              child: Text(
+                'Henüz Base şablon yok. "Yeni Base Şablon" ile yeni bir şablon oluşturun.',
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: ws.baseTemplates.length,
         itemBuilder: (ctx, i) {
           final base = ws.baseTemplates[i];
           final children = ws.variants
@@ -125,6 +131,21 @@ class TemplatesScreen extends ConsumerWidget {
                         },
                         icon: const Icon(Icons.design_services, size: 18),
                         label: const Text('Base Tasarla'),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Şablonu Sil',
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 20,
+                          color: Color(0xFFEF4444),
+                        ),
+                        onPressed: () => _confirmDeleteBase(
+                          context,
+                          ref,
+                          base,
+                          children.length,
+                        ),
                       ),
                     ],
                   ),
@@ -440,6 +461,96 @@ class TemplatesScreen extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Base şablon ayarları güncellendi.')),
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteBase(
+    BuildContext context,
+    WidgetRef ref,
+    BaseTemplate base,
+    int linkedCount,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444)),
+            SizedBox(width: 8),
+            Text('Base Şablonu Sil'),
+          ],
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '"${base.name}" şablonunu silmek istediğinize emin misiniz?',
+              ),
+              if (linkedCount > 0) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Text(
+                    'DİKKAT: Bu şablona bağlı $linkedCount etiket de '
+                    'şablonla birlikte kalıcı olarak silinecektir!',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFFCA5A5),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(
+              linkedCount > 0 ? 'Şablonu ve Etiketleri Sil' : 'Şablonu Sil',
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await ref.read(workspaceProvider.notifier).deleteBaseTemplate(base.id);
+    final remaining = ref.read(workspaceProvider).baseTemplates;
+    if (ref.read(designerProvider).baseTemplate.id == base.id &&
+        remaining.isNotEmpty) {
+      ref.read(designerProvider.notifier).openDocument(base: remaining.first);
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            linkedCount > 0
+                ? '"${base.name}" şablonu ve bağlı $linkedCount etiket silindi.'
+                : '"${base.name}" şablonu silindi.',
+          ),
+        ),
       );
     }
   }
