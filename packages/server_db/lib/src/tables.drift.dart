@@ -660,6 +660,7 @@ typedef $$BaseTemplatesTableTableCreateCompanionBuilder =
       i0.Value<String> defaultFieldValuesJson,
       i0.Value<String> counterDefaultsJson,
       i0.Value<String> computedFieldsJson,
+      i0.Value<String> historyVisibleFieldsJson,
       i0.Value<int> version,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -677,6 +678,7 @@ typedef $$BaseTemplatesTableTableUpdateCompanionBuilder =
       i0.Value<String> defaultFieldValuesJson,
       i0.Value<String> counterDefaultsJson,
       i0.Value<String> computedFieldsJson,
+      i0.Value<String> historyVisibleFieldsJson,
       i0.Value<int> version,
       i0.Value<DateTime> createdAt,
       i0.Value<DateTime> updatedAt,
@@ -808,6 +810,11 @@ class $$BaseTemplatesTableTableFilterComposer
     builder: (column) => i0.ColumnFilters(column),
   );
 
+  i0.ColumnFilters<String> get historyVisibleFieldsJson => $composableBuilder(
+    column: $table.historyVisibleFieldsJson,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
   i0.ColumnFilters<int> get version => $composableBuilder(
     column: $table.version,
     builder: (column) => i0.ColumnFilters(column),
@@ -936,6 +943,11 @@ class $$BaseTemplatesTableTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get historyVisibleFieldsJson => $composableBuilder(
+    column: $table.historyVisibleFieldsJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<int> get version => $composableBuilder(
     column: $table.version,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1026,6 +1038,11 @@ class $$BaseTemplatesTableTableAnnotationComposer
 
   i0.GeneratedColumn<String> get computedFieldsJson => $composableBuilder(
     column: $table.computedFieldsJson,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get historyVisibleFieldsJson => $composableBuilder(
+    column: $table.historyVisibleFieldsJson,
     builder: (column) => column,
   );
 
@@ -1149,6 +1166,8 @@ class $$BaseTemplatesTableTableTableManager
                     const i0.Value.absent(),
                 i0.Value<String> counterDefaultsJson = const i0.Value.absent(),
                 i0.Value<String> computedFieldsJson = const i0.Value.absent(),
+                i0.Value<String> historyVisibleFieldsJson =
+                    const i0.Value.absent(),
                 i0.Value<int> version = const i0.Value.absent(),
                 i0.Value<DateTime> createdAt = const i0.Value.absent(),
                 i0.Value<DateTime> updatedAt = const i0.Value.absent(),
@@ -1164,6 +1183,7 @@ class $$BaseTemplatesTableTableTableManager
                 defaultFieldValuesJson: defaultFieldValuesJson,
                 counterDefaultsJson: counterDefaultsJson,
                 computedFieldsJson: computedFieldsJson,
+                historyVisibleFieldsJson: historyVisibleFieldsJson,
                 version: version,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -1182,6 +1202,8 @@ class $$BaseTemplatesTableTableTableManager
                     const i0.Value.absent(),
                 i0.Value<String> counterDefaultsJson = const i0.Value.absent(),
                 i0.Value<String> computedFieldsJson = const i0.Value.absent(),
+                i0.Value<String> historyVisibleFieldsJson =
+                    const i0.Value.absent(),
                 i0.Value<int> version = const i0.Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -1197,6 +1219,7 @@ class $$BaseTemplatesTableTableTableManager
                 defaultFieldValuesJson: defaultFieldValuesJson,
                 counterDefaultsJson: counterDefaultsJson,
                 computedFieldsJson: computedFieldsJson,
+                historyVisibleFieldsJson: historyVisibleFieldsJson,
                 version: version,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -3574,6 +3597,18 @@ class $BaseTemplatesTableTable extends i2.BaseTemplatesTable
         requiredDuringInsert: false,
         defaultValue: const i3.Constant('{}'),
       );
+  static const i0.VerificationMeta _historyVisibleFieldsJsonMeta =
+      const i0.VerificationMeta('historyVisibleFieldsJson');
+  @override
+  late final i0.GeneratedColumn<String> historyVisibleFieldsJson =
+      i0.GeneratedColumn<String>(
+        'history_visible_fields_json',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const i3.Constant('[]'),
+      );
   static const i0.VerificationMeta _versionMeta = const i0.VerificationMeta(
     'version',
   );
@@ -3622,6 +3657,7 @@ class $BaseTemplatesTableTable extends i2.BaseTemplatesTable
     defaultFieldValuesJson,
     counterDefaultsJson,
     computedFieldsJson,
+    historyVisibleFieldsJson,
     version,
     createdAt,
     updatedAt,
@@ -3729,6 +3765,15 @@ class $BaseTemplatesTableTable extends i2.BaseTemplatesTable
         ),
       );
     }
+    if (data.containsKey('history_visible_fields_json')) {
+      context.handle(
+        _historyVisibleFieldsJsonMeta,
+        historyVisibleFieldsJson.isAcceptableOrUnknown(
+          data['history_visible_fields_json']!,
+          _historyVisibleFieldsJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('version')) {
       context.handle(
         _versionMeta,
@@ -3803,6 +3848,10 @@ class $BaseTemplatesTableTable extends i2.BaseTemplatesTable
         i0.DriftSqlType.string,
         data['${effectivePrefix}computed_fields_json'],
       )!,
+      historyVisibleFieldsJson: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}history_visible_fields_json'],
+      )!,
       version: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}version'],
@@ -3836,6 +3885,7 @@ class BaseTemplatesTableData extends i0.DataClass
   final String defaultFieldValuesJson;
   final String counterDefaultsJson;
   final String computedFieldsJson;
+  final String historyVisibleFieldsJson;
   final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -3850,6 +3900,7 @@ class BaseTemplatesTableData extends i0.DataClass
     required this.defaultFieldValuesJson,
     required this.counterDefaultsJson,
     required this.computedFieldsJson,
+    required this.historyVisibleFieldsJson,
     required this.version,
     required this.createdAt,
     required this.updatedAt,
@@ -3871,6 +3922,9 @@ class BaseTemplatesTableData extends i0.DataClass
     );
     map['counter_defaults_json'] = i0.Variable<String>(counterDefaultsJson);
     map['computed_fields_json'] = i0.Variable<String>(computedFieldsJson);
+    map['history_visible_fields_json'] = i0.Variable<String>(
+      historyVisibleFieldsJson,
+    );
     map['version'] = i0.Variable<int>(version);
     map['created_at'] = i0.Variable<DateTime>(createdAt);
     map['updated_at'] = i0.Variable<DateTime>(updatedAt);
@@ -3891,6 +3945,7 @@ class BaseTemplatesTableData extends i0.DataClass
       defaultFieldValuesJson: i0.Value(defaultFieldValuesJson),
       counterDefaultsJson: i0.Value(counterDefaultsJson),
       computedFieldsJson: i0.Value(computedFieldsJson),
+      historyVisibleFieldsJson: i0.Value(historyVisibleFieldsJson),
       version: i0.Value(version),
       createdAt: i0.Value(createdAt),
       updatedAt: i0.Value(updatedAt),
@@ -3919,6 +3974,9 @@ class BaseTemplatesTableData extends i0.DataClass
       computedFieldsJson: serializer.fromJson<String>(
         json['computedFieldsJson'],
       ),
+      historyVisibleFieldsJson: serializer.fromJson<String>(
+        json['historyVisibleFieldsJson'],
+      ),
       version: serializer.fromJson<int>(json['version']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3940,6 +3998,9 @@ class BaseTemplatesTableData extends i0.DataClass
       ),
       'counterDefaultsJson': serializer.toJson<String>(counterDefaultsJson),
       'computedFieldsJson': serializer.toJson<String>(computedFieldsJson),
+      'historyVisibleFieldsJson': serializer.toJson<String>(
+        historyVisibleFieldsJson,
+      ),
       'version': serializer.toJson<int>(version),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3957,6 +4018,7 @@ class BaseTemplatesTableData extends i0.DataClass
     String? defaultFieldValuesJson,
     String? counterDefaultsJson,
     String? computedFieldsJson,
+    String? historyVisibleFieldsJson,
     int? version,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3974,6 +4036,8 @@ class BaseTemplatesTableData extends i0.DataClass
         defaultFieldValuesJson ?? this.defaultFieldValuesJson,
     counterDefaultsJson: counterDefaultsJson ?? this.counterDefaultsJson,
     computedFieldsJson: computedFieldsJson ?? this.computedFieldsJson,
+    historyVisibleFieldsJson:
+        historyVisibleFieldsJson ?? this.historyVisibleFieldsJson,
     version: version ?? this.version,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -4008,6 +4072,9 @@ class BaseTemplatesTableData extends i0.DataClass
       computedFieldsJson: data.computedFieldsJson.present
           ? data.computedFieldsJson.value
           : this.computedFieldsJson,
+      historyVisibleFieldsJson: data.historyVisibleFieldsJson.present
+          ? data.historyVisibleFieldsJson.value
+          : this.historyVisibleFieldsJson,
       version: data.version.present ? data.version.value : this.version,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -4027,6 +4094,7 @@ class BaseTemplatesTableData extends i0.DataClass
           ..write('defaultFieldValuesJson: $defaultFieldValuesJson, ')
           ..write('counterDefaultsJson: $counterDefaultsJson, ')
           ..write('computedFieldsJson: $computedFieldsJson, ')
+          ..write('historyVisibleFieldsJson: $historyVisibleFieldsJson, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -4046,6 +4114,7 @@ class BaseTemplatesTableData extends i0.DataClass
     defaultFieldValuesJson,
     counterDefaultsJson,
     computedFieldsJson,
+    historyVisibleFieldsJson,
     version,
     createdAt,
     updatedAt,
@@ -4064,6 +4133,7 @@ class BaseTemplatesTableData extends i0.DataClass
           other.defaultFieldValuesJson == this.defaultFieldValuesJson &&
           other.counterDefaultsJson == this.counterDefaultsJson &&
           other.computedFieldsJson == this.computedFieldsJson &&
+          other.historyVisibleFieldsJson == this.historyVisibleFieldsJson &&
           other.version == this.version &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -4081,6 +4151,7 @@ class BaseTemplatesTableCompanion
   final i0.Value<String> defaultFieldValuesJson;
   final i0.Value<String> counterDefaultsJson;
   final i0.Value<String> computedFieldsJson;
+  final i0.Value<String> historyVisibleFieldsJson;
   final i0.Value<int> version;
   final i0.Value<DateTime> createdAt;
   final i0.Value<DateTime> updatedAt;
@@ -4096,6 +4167,7 @@ class BaseTemplatesTableCompanion
     this.defaultFieldValuesJson = const i0.Value.absent(),
     this.counterDefaultsJson = const i0.Value.absent(),
     this.computedFieldsJson = const i0.Value.absent(),
+    this.historyVisibleFieldsJson = const i0.Value.absent(),
     this.version = const i0.Value.absent(),
     this.createdAt = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
@@ -4112,6 +4184,7 @@ class BaseTemplatesTableCompanion
     this.defaultFieldValuesJson = const i0.Value.absent(),
     this.counterDefaultsJson = const i0.Value.absent(),
     this.computedFieldsJson = const i0.Value.absent(),
+    this.historyVisibleFieldsJson = const i0.Value.absent(),
     this.version = const i0.Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -4134,6 +4207,7 @@ class BaseTemplatesTableCompanion
     i0.Expression<String>? defaultFieldValuesJson,
     i0.Expression<String>? counterDefaultsJson,
     i0.Expression<String>? computedFieldsJson,
+    i0.Expression<String>? historyVisibleFieldsJson,
     i0.Expression<int>? version,
     i0.Expression<DateTime>? createdAt,
     i0.Expression<DateTime>? updatedAt,
@@ -4153,6 +4227,8 @@ class BaseTemplatesTableCompanion
         'counter_defaults_json': counterDefaultsJson,
       if (computedFieldsJson != null)
         'computed_fields_json': computedFieldsJson,
+      if (historyVisibleFieldsJson != null)
+        'history_visible_fields_json': historyVisibleFieldsJson,
       if (version != null) 'version': version,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -4171,6 +4247,7 @@ class BaseTemplatesTableCompanion
     i0.Value<String>? defaultFieldValuesJson,
     i0.Value<String>? counterDefaultsJson,
     i0.Value<String>? computedFieldsJson,
+    i0.Value<String>? historyVisibleFieldsJson,
     i0.Value<int>? version,
     i0.Value<DateTime>? createdAt,
     i0.Value<DateTime>? updatedAt,
@@ -4188,6 +4265,8 @@ class BaseTemplatesTableCompanion
           defaultFieldValuesJson ?? this.defaultFieldValuesJson,
       counterDefaultsJson: counterDefaultsJson ?? this.counterDefaultsJson,
       computedFieldsJson: computedFieldsJson ?? this.computedFieldsJson,
+      historyVisibleFieldsJson:
+          historyVisibleFieldsJson ?? this.historyVisibleFieldsJson,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -4234,6 +4313,11 @@ class BaseTemplatesTableCompanion
         computedFieldsJson.value,
       );
     }
+    if (historyVisibleFieldsJson.present) {
+      map['history_visible_fields_json'] = i0.Variable<String>(
+        historyVisibleFieldsJson.value,
+      );
+    }
     if (version.present) {
       map['version'] = i0.Variable<int>(version.value);
     }
@@ -4262,6 +4346,7 @@ class BaseTemplatesTableCompanion
           ..write('defaultFieldValuesJson: $defaultFieldValuesJson, ')
           ..write('counterDefaultsJson: $counterDefaultsJson, ')
           ..write('computedFieldsJson: $computedFieldsJson, ')
+          ..write('historyVisibleFieldsJson: $historyVisibleFieldsJson, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')

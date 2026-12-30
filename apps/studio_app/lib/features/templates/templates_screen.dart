@@ -13,6 +13,7 @@ import '../../app/providers.dart';
 import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../designer/designer_controller.dart';
+import 'history_fields_picker.dart';
 import '../products/products_screen.dart';
 
 class TemplatesScreen extends ConsumerWidget {
@@ -363,6 +364,7 @@ class TemplatesScreen extends ConsumerWidget {
     var wMm = DotConverter.umToMm(base.media.widthUm);
     var hMm = DotConverter.umToMm(base.media.heightUm);
     var orientation = base.media.printOrientation;
+    var historyFields = List<String>.from(base.historyVisibleFields);
     String? selectedPrinterId = printers.any((p) => p.id == base.defaultPrinterId)
         ? base.defaultPrinterId
         : null;
@@ -451,6 +453,13 @@ class TemplatesScreen extends ConsumerWidget {
                   ],
                   onChanged: (v) => setState(() => selectedPrinterId = v),
                 ),
+                const Divider(height: 24),
+                HistoryFieldsPickerSection(
+                  base: base,
+                  selectedFields: historyFields,
+                  compact: true,
+                  onChanged: (next) => setState(() => historyFields = next),
+                ),
               ],
             ),
             ),
@@ -480,6 +489,7 @@ class TemplatesScreen extends ConsumerWidget {
         heightUm: DotConverter.mmToUm(hMm),
         printOrientation: orientation,
       ),
+      historyVisibleFields: historyFields,
       updatedAt: DateTime.now().toUtc(),
     );
     await ref.read(workspaceProvider.notifier).saveBaseTemplate(nextBase);

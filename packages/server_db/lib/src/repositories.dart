@@ -124,6 +124,9 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
                 template.computedFields.map((k, v) => MapEntry(k, v.toJson())),
               ),
             ),
+            historyVisibleFieldsJson: Value(
+              jsonEncode(template.historyVisibleFields),
+            ),
             version: Value(template.version),
             createdAt: template.createdAt.toUtc(),
             updatedAt: template.updatedAt.toUtc(),
@@ -166,6 +169,11 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
             ),
           ),
         );
+    final historyFieldsRaw =
+        (jsonDecode(r.historyVisibleFieldsJson) as List)
+            .map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList(growable: false);
     return BaseTemplate(
       id: r.id,
       name: r.name,
@@ -182,6 +190,7 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
       defaultFieldValues: defaultFieldsRaw,
       counterDefaults: counterDefaultsRaw,
       computedFields: computedFieldsRaw,
+      historyVisibleFields: historyFieldsRaw,
       version: r.version,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
@@ -376,6 +385,9 @@ class DriftPrintJobRepository implements PrintJobRepository {
       PrintJobsTableCompanion(
         status: Value(job.status.name),
         errorMessage: Value(job.errorMessage),
+        resolvedDataSnapshotJson: Value(
+          jsonEncode(job.resolvedDataSnapshot),
+        ),
         counterRangeUsed: Value(job.counterRangeUsed),
         completedAt: Value(job.completedAt?.toUtc()),
       ),

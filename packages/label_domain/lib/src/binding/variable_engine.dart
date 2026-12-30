@@ -321,6 +321,66 @@ class VariableEngine {
     return result;
   }
 
+  /// Returns all distinct candidate field keys on [base] that can be pinned to
+  /// appear in Print History summary badges and per-template dynamic columns.
+  ///
+  /// Includes computed fields, template variables referenced by any element,
+  /// and base default field keys (sorted alphabetically).
+  List<String> extractHistoryCandidateFields(BaseTemplate base) {
+    final keys = <String>{
+      ...base.computedFields.keys,
+      ...extractFieldKeys(
+        base.orderedElements,
+        computedFields: base.computedFields,
+      ),
+      ...base.defaultFieldValues.keys,
+    }..removeWhere((k) => k.trim().isEmpty);
+    final sorted = keys.toList()..sort();
+    return List<String>.unmodifiable(sorted);
+  }
+
+  /// Builds an immutable print-time audit snapshot containing all resolved
+  /// field values actually printed on the label: Base defaults + Variant
+  /// values + Runtime overrides + evaluated Computed Fields + any nested
+  /// `{{date...}}`/`{{time...}}` expressions inside field values.
+  Map<String, String> buildPrintDataSnapshot({
+    required EffectiveTemplate effective,
+    Map<String, String> runtimeData = const {},
+    Map<String, String> counterValues = const {},
+    DateTime? now,
+  }) {
+    final current = now ?? DateTime.now();
+    final rawMerged = <String, String>{
+      ...effective.baseTemplate.defaultFieldValues,
+      ...?effective.variant?.fieldValues,
+      ...runtimeData,
+    };
+    final computedFields = effective.baseTemplate.computedFields;
+    final withComputed = resolveFieldsWithComputed(
+      fields: rawMerged,
+      computedFields: computedFields,
+      counterValues: counterValues,
+      now: current,
+    );
+
+    final snapshot = <String, String>{};
+    for (final entry in withComputed.entries) {
+      final evaluated = entry.value.contains('{{')
+          ? evaluate(
+              entry.value,
+              fields: withComputed,
+              computedFields: computedFields,
+              counterValues: counterValues,
+              now: current,
+            )
+          : entry.value;
+      if (evaluated.isNotEmpty) {
+        snapshot[entry.key] = evaluated;
+      }
+    }
+    return Map<String, String>.unmodifiable(snapshot);
+  }
+
   /// Produces a flat [ResolvedLabel] IR from an [EffectiveTemplate] and bound data.
   ResolvedLabel buildResolvedLabel({
     required EffectiveTemplate effective,

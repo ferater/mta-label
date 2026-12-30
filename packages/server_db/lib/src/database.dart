@@ -49,7 +49,7 @@ class MtaServerDatabase extends $MtaServerDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +79,12 @@ class MtaServerDatabase extends $MtaServerDatabase {
         await m.addColumn(
           baseTemplatesTable,
           baseTemplatesTable.computedFieldsJson,
+        );
+      }
+      if (from < 6) {
+        await m.addColumn(
+          baseTemplatesTable,
+          baseTemplatesTable.historyVisibleFieldsJson,
         );
       }
     },

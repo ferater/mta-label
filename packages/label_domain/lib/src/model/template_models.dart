@@ -21,6 +21,7 @@ class BaseTemplate {
     Map<String, String> defaultFieldValues = const {},
     Map<String, CounterConfig> counterDefaults = const {},
     Map<String, ComputedFieldDefinition> computedFields = const {},
+    List<String> historyVisibleFields = const [],
     this.version = 1,
   }) : elements = Map<String, LabelElement>.unmodifiable(elements),
        elementOrder = List<String>.unmodifiable(elementOrder),
@@ -32,7 +33,8 @@ class BaseTemplate {
        ),
        computedFields = Map<String, ComputedFieldDefinition>.unmodifiable(
          computedFields,
-       );
+       ),
+       historyVisibleFields = List<String>.unmodifiable(historyVisibleFields);
 
   final String id;
   final String name;
@@ -52,6 +54,10 @@ class BaseTemplate {
 
   /// Named visual computed fields (e.g. `lot_no` derived from year/month/code/seq).
   final Map<String, ComputedFieldDefinition> computedFields;
+
+  /// Ordered field keys pinned to appear in Print History summary badges and
+  /// dynamic per-template table columns (configured on the Base template).
+  final List<String> historyVisibleFields;
   final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -73,6 +79,7 @@ class BaseTemplate {
     Map<String, String>? defaultFieldValues,
     Map<String, CounterConfig>? counterDefaults,
     Map<String, ComputedFieldDefinition>? computedFields,
+    List<String>? historyVisibleFields,
     int? version,
     DateTime? updatedAt,
   }) {
@@ -89,6 +96,7 @@ class BaseTemplate {
       defaultFieldValues: defaultFieldValues ?? this.defaultFieldValues,
       counterDefaults: counterDefaults ?? this.counterDefaults,
       computedFields: computedFields ?? this.computedFields,
+      historyVisibleFields: historyVisibleFields ?? this.historyVisibleFields,
       version: version ?? this.version,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -106,6 +114,7 @@ class BaseTemplate {
     'defaultFieldValues': defaultFieldValues,
     'counterDefaults': counterDefaults.map((k, v) => MapEntry(k, v.toJson())),
     'computedFields': computedFields.map((k, v) => MapEntry(k, v.toJson())),
+    'historyVisibleFields': historyVisibleFields,
     'version': version,
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -124,6 +133,7 @@ class BaseTemplate {
     final rawDefaults = (json['defaultFieldValues'] as Map?) ?? const {};
     final rawCounters = (json['counterDefaults'] as Map?) ?? const {};
     final rawComputed = (json['computedFields'] as Map?) ?? const {};
+    final rawHistoryFields = (json['historyVisibleFields'] as List?) ?? const [];
     return BaseTemplate(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -149,6 +159,10 @@ class BaseTemplate {
           ),
         ),
       ),
+      historyVisibleFields: rawHistoryFields
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false),
       version: (json['version'] as num?)?.toInt() ?? 1,
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),

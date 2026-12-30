@@ -52,6 +52,7 @@ class PrintJobRecord {
   PrintJobRecord copyWith({
     PrintJobStatus? status,
     String? errorMessage,
+    Map<String, String>? resolvedDataSnapshot,
     String? counterRangeUsed,
     DateTime? completedAt,
   }) {
@@ -65,7 +66,9 @@ class PrintJobRecord {
       copies: copies,
       status: status ?? this.status,
       errorMessage: errorMessage ?? this.errorMessage,
-      resolvedDataSnapshot: resolvedDataSnapshot,
+      resolvedDataSnapshot: resolvedDataSnapshot != null
+          ? Map<String, String>.unmodifiable(resolvedDataSnapshot)
+          : this.resolvedDataSnapshot,
       counterRangeUsed: counterRangeUsed ?? this.counterRangeUsed,
       createdAt: createdAt,
       completedAt: completedAt ?? this.completedAt,

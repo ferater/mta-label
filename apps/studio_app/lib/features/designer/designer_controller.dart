@@ -773,6 +773,28 @@ class DesignerController extends StateNotifier<DesignerState> {
     );
   }
 
+  /// Updates which fields from this Base template are pinned to appear in
+  /// Print History summary badges and per-template dynamic columns.
+  void updateHistoryVisibleFields(List<String> fields) {
+    final cleaned = <String>[];
+    for (final raw in fields) {
+      final k = raw.trim();
+      if (k.isNotEmpty && !cleaned.contains(k)) {
+        cleaned.add(k);
+      }
+    }
+    final prev = _Snapshot(state.baseTemplate, state.activeVariant);
+    final nextBase = state.baseTemplate.copyWith(
+      historyVisibleFields: cleaned,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _commit(
+      'Geçmiş tablosu alanlarını güncelle',
+      prev,
+      _Snapshot(nextBase, state.activeVariant),
+    );
+  }
+
   /// Resets ALL layout overrides, hidden items, and added elements on the active
   /// Product so it inherits the Base Template layout 100% cleanly again.
   void resetAllVariantLayoutOverrides() {

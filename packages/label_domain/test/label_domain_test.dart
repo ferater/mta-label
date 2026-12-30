@@ -527,5 +527,60 @@ void main() {
       expect(parseCounterStartValuesFromRange(null), isEmpty);
       expect(parseCounterStartValuesFromRange(''), isEmpty);
     });
+
+    test('BaseTemplate.historyVisibleFields and buildPrintDataSnapshot capture computed & date fields', () {
+      final base = makeBase().copyWith(
+        defaultFieldValues: const {'urun_kodu': 'RM035'},
+        computedFields: {
+          'lot_no': ComputedFieldDefinition(
+            key: 'lot_no',
+            parts: const [
+              ComputedFieldPart(
+                source: ComputedPartSource.date,
+                value: 'yyMM',
+              ),
+              ComputedFieldPart(
+                source: ComputedPartSource.variable,
+                value: 'urun_kodu',
+                transform: ComputedPartTransform.right,
+                paramInt: 3,
+              ),
+              ComputedFieldPart(
+                source: ComputedPartSource.counter,
+                value: 'serial',
+              ),
+            ],
+          ),
+        },
+        historyVisibleFields: const ['lot_no', 'product_name'],
+      );
+
+      final roundTripped = BaseTemplate.fromJson(base.toJson());
+      expect(roundTripped.historyVisibleFields, equals(['lot_no', 'product_name']));
+
+      final candidates = engine.extractHistoryCandidateFields(base);
+      expect(candidates, containsAll(['lot_no', 'product_name', 'gtin', 'urun_kodu']));
+
+      final variant = ProductVariant(
+        id: 'var-snap',
+        baseTemplateId: base.id,
+        sku: 'SKU-1',
+        name: 'Acidic 5L',
+        fieldValues: const {
+          'product_name': 'Acidic ({{date+30d:dd.MM.yyyy}})',
+        },
+        createdAt: now,
+        updatedAt: now,
+      );
+      final effective = resolver.resolve(base, variant);
+      final snap = engine.buildPrintDataSnapshot(
+        effective: effective,
+        counterValues: const {'serial': '03'},
+        now: DateTime.utc(2026, 12, 1),
+      );
+      expect(snap['lot_no'], equals('261203503'));
+      expect(snap['product_name'], equals('Acidic (31.12.2026)'));
+      expect(snap['urun_kodu'], equals('RM035'));
+    });
   });
 }

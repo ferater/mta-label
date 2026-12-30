@@ -9,6 +9,7 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
+import '../templates/history_fields_picker.dart';
 import 'canvas_geometry.dart';
 import 'computed_fields_section.dart';
 import 'counter_inspector_section.dart';
@@ -792,6 +793,12 @@ class _MediaInspector extends StatelessWidget {
             ),
           ],
           onChanged: (s) => ctrl.updateMediaSpec(media.copyWith(sensorType: s)),
+        ),
+        const Divider(height: 28),
+        HistoryFieldsPickerSection(
+          base: state.baseTemplate,
+          selectedFields: state.baseTemplate.historyVisibleFields,
+          onChanged: ctrl.updateHistoryVisibleFields,
         ),
         const Divider(height: 28),
         _AllTemplateVariablesSection(state: state, ctrl: ctrl),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +11,9 @@ import 'package:mta_studio_app/core/widgets/touch_inputs.dart';
 import 'package:mta_studio_app/features/designer/command_history.dart';
 import 'package:mta_studio_app/features/designer/designer_inspector_pane.dart';
 import 'package:mta_studio_app/features/designer/designer_palette_layers_pane.dart';
+import 'package:mta_studio_app/features/print_history/print_history_csv.dart';
 import 'package:mta_studio_app/features/print_history/print_history_screen.dart';
+import 'package:mta_studio_app/features/templates/history_fields_picker.dart';
 import 'package:mta_studio_app/main.dart';
 
 void main() {
@@ -443,7 +447,7 @@ void main() {
     expect(afterHttpDone.first.id, equals('job_100'));
   });
 
-  testWidgets('PrintHistoryScreen shows readable names, Turkish status, and counter reprint dialog', (tester) async {
+  test('filterPrintJobs searches snapshot values and buildPrintHistoryCsvBytes outputs UTF-8 BOM + dynamic columns', () {
     final now = DateTime.utc(2026, 12, 30, 8, 45, 12);
     final base = BaseTemplate(
       id: 'base_pallet',
@@ -451,6 +455,132 @@ void main() {
       media: const MediaSpec(widthUm: 80000, heightUm: 80000),
       elements: const {},
       elementOrder: const [],
+      historyVisibleFields: const ['lot_no', 'skt'],
+      createdAt: now,
+      updatedAt: now,
+    );
+    final variant = ProductVariant(
+      id: 'var_acidic',
+      baseTemplateId: 'base_pallet',
+      sku: 'ACID-5L',
+      name: 'Acidic Hemodialysis 5L',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final job1 = PrintJobRecord(
+      id: 'job_1',
+      baseTemplateId: 'base_pallet',
+      variantId: 'var_acidic',
+      printerId: 'p_ga',
+      printerNameSnapshot: 'Gainscha GA-2408T',
+      protocolUsed: 'tspl',
+      copies: 2,
+      status: PrintJobStatus.completed,
+      resolvedDataSnapshot: const {
+        'lot_no': '261203503',
+        'skt': '2028-11',
+        'extra_note': 'Özel Not',
+      },
+      counterRangeUsed: 'sira:0001..0002',
+      createdAt: now,
+    );
+
+    final matched = filterPrintJobs(
+      jobs: [job1],
+      baseById: {base.id: base},
+      variantById: {variant.id: variant},
+      searchQuery: '261203503',
+    );
+    expect(matched.length, equals(1));
+    expect(
+      filterPrintJobs(
+        jobs: [job1],
+        baseById: {base.id: base},
+        variantById: {variant.id: variant},
+        searchQuery: 'NON_EXISTENT',
+      ),
+      isEmpty,
+    );
+
+    final csvBytes = buildPrintHistoryCsvBytes(
+      jobs: [job1],
+      baseById: {base.id: base},
+      variantById: {variant.id: variant},
+      selectedBase: base,
+    );
+    expect(csvBytes.sublist(0, 3), equals([0xEF, 0xBB, 0xBF]));
+    final csvText = utf8.decode(csvBytes.sublist(3));
+    expect(csvText, contains('Tarih / Saat,Etiket,Şablon,Yazıcı,Protokol,Adet,Sayaç,lot_no,skt,Durum,Hata'));
+    expect(csvText, contains('261203503,2028-11,Tamamlandı'));
+  });
+
+  testWidgets('HistoryFieldsPickerSection toggles Base history columns cleanly', (tester) async {
+    final now = DateTime.utc(2026, 12, 30);
+    final base = BaseTemplate(
+      id: 'b1',
+      name: 'Palet',
+      media: const MediaSpec(widthUm: 80000, heightUm: 80000),
+      elements: const {
+        'e1': TextElement(
+          id: 'e1',
+          name: 'Lot',
+          xUm: 0,
+          yUm: 0,
+          widthUm: 40000,
+          heightUm: 8000,
+          text: '{{lot_no}} {{skt}}',
+        ),
+      },
+      elementOrder: const ['e1'],
+      computedFields: {
+        'lot_no': ComputedFieldDefinition(key: 'lot_no', parts: const []),
+      },
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    var selected = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (ctx, setState) => HistoryFieldsPickerSection(
+              base: base,
+              selectedFields: selected,
+              onChanged: (next) => setState(() => selected = next),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('lot_no'));
+    await tester.pumpAndSettle();
+    expect(selected, equals(['lot_no']));
+    expect(find.text('1. lot_no'), findsOneWidget);
+
+    await tester.tap(find.text('skt'));
+    await tester.pumpAndSettle();
+    expect(selected, equals(['lot_no', 'skt']));
+    expect(find.text('2. skt'), findsOneWidget);
+  });
+
+  testWidgets('PrintHistoryScreen shows pinned badges, dynamic per-template columns, detail snapshot, search, and reprint dialog', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final now = DateTime.utc(2026, 12, 30, 8, 45, 12);
+    final base = BaseTemplate(
+      id: 'base_pallet',
+      name: 'Palet 80x80',
+      media: const MediaSpec(widthUm: 80000, heightUm: 80000),
+      elements: const {},
+      elementOrder: const [],
+      computedFields: {
+        'lot_no': ComputedFieldDefinition(key: 'lot_no', parts: const []),
+      },
+      historyVisibleFields: const ['lot_no', 'skt'],
       createdAt: now,
       updatedAt: now,
     );
@@ -471,6 +601,11 @@ void main() {
       protocolUsed: 'tspl',
       copies: 1,
       status: PrintJobStatus.completed,
+      resolvedDataSnapshot: const {
+        'lot_no': '261203503',
+        'skt': '2028-11',
+        'operator': 'Ahmet',
+      },
       counterRangeUsed: 'sira:0009',
       createdAt: now,
     );
@@ -493,13 +628,39 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Acidic Hemodialysis 5L'), findsOneWidget);
-    expect(find.textContaining('Şablon: Palet 80x80'), findsOneWidget);
-    expect(find.textContaining('Sayaç: sira:0009'), findsOneWidget);
+    // All Templates mode shows pinned summary badges + readable names + Turkish status
+    expect(find.text('Acidic Hemodialysis 5L'), findsOneWidget);
+    expect(find.text('Palet 80x80'), findsOneWidget);
+    expect(find.text('lot_no: 261203503'), findsOneWidget);
+    expect(find.text('skt: 2028-11'), findsOneWidget);
     expect(find.text('Tamamlandı'), findsOneWidget);
-    expect(find.textContaining('base_pallet'), findsNothing);
+    expect(find.text('CSV İndir'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Tekrar Yazdır'));
+    // Click row / details button -> Master-Detail side panel opens with ALL snapshotted fields (including unpinned 'operator')
+    await tester.tap(find.byTooltip('Detayları Gör'));
+    await tester.pumpAndSettle();
+    expect(find.text('Baskı Anı Verileri (3)'), findsOneWidget);
+    expect(find.text('Ahmet'), findsOneWidget);
+
+    // Filter to specific Base template -> dynamic columns ('lot_no', 'skt') appear in table header
+    await tester.tap(find.text('Tüm Şablonlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Palet 80x80 (2 alan)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('lot_no'), findsWidgets);
+    expect(find.text('skt'), findsWidgets);
+    expect(find.text('261203503'), findsWidgets);
+
+    // Live search matches snapshot Lot No and filters non-matching terms cleanly
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ara (Etiket, Lot No, Sayaç, Yazıcı...)'),
+      '261203503',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 kayıt'), findsOneWidget);
+
+    // Reprint button in detail panel opens counter choice dialog
+    await tester.tap(find.text('Tekrar Yazdır'));
     await tester.pumpAndSettle();
 
     expect(find.text('Aynı Numarayı Tekrar Bas'), findsOneWidget);

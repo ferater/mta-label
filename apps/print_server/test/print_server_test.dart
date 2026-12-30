@@ -451,5 +451,86 @@ void main() {
       jsonDecode(afterReprintNext.body)['counterRangeUsed'],
       equals('serial:SN-0210'),
     );
+
+    // 8. BaseTemplate historyVisibleFields persistence + computed field snapshot & nextNumber recompute
+    await http.post(
+      Uri.parse('$baseUrl/api/v1/base-templates'),
+      body: jsonEncode(
+        BaseTemplate(
+          id: 'base-hist',
+          name: 'Palet Geçmiş',
+          defaultPrinterId: 'p-ok',
+          media: const MediaSpec(widthUm: 80000, heightUm: 80000),
+          elements: const {
+            'el-lot': TextElement(
+              id: 'el-lot',
+              name: 'Lot',
+              xUm: 5000,
+              yUm: 5000,
+              widthUm: 60000,
+              heightUm: 8000,
+              text: 'LOT {{lot_no}}',
+            ),
+          },
+          elementOrder: const ['el-lot'],
+          defaultFieldValues: const {'kod': 'RM035'},
+          counterDefaults: const {
+            'sira': CounterConfig(startValue: 1, step: 1, padWidth: 2),
+          },
+          computedFields: {
+            'lot_no': ComputedFieldDefinition(
+              key: 'lot_no',
+              parts: const [
+                ComputedFieldPart(
+                  source: ComputedPartSource.variable,
+                  value: 'kod',
+                  transform: ComputedPartTransform.right,
+                  paramInt: 3,
+                ),
+                ComputedFieldPart(
+                  source: ComputedPartSource.counter,
+                  value: 'sira',
+                ),
+              ],
+            ),
+          },
+          historyVisibleFields: const ['lot_no', 'kod'],
+          createdAt: now,
+          updatedAt: now,
+        ).toJson(),
+      ),
+    );
+
+    final loadedHistBase = jsonDecode(
+      (await http.get(Uri.parse('$baseUrl/api/v1/base-templates/base-hist'))).body,
+    ) as Map<String, dynamic>;
+    expect(loadedHistBase['historyVisibleFields'], equals(['lot_no', 'kod']));
+
+    final histJob1 = jsonDecode(
+      (await http.post(
+        Uri.parse('$baseUrl/api/v1/print-jobs'),
+        body: jsonEncode(
+          const CreatePrintJobRequest(
+            baseTemplateId: 'base-hist',
+            copies: 1,
+          ).toJson(),
+        ),
+      )).body,
+    ) as Map<String, dynamic>;
+    expect(histJob1['resolvedDataSnapshot']['lot_no'], equals('03501'));
+
+    // Reprint with nextNumber -> counter advances to 02 AND computed lot_no recomputes to 03502!
+    final histReprintNext = jsonDecode(
+      (await http.post(
+        Uri.parse('$baseUrl/api/v1/print-jobs/${histJob1['id']}/reprint'),
+        body: jsonEncode(
+          const ReprintJobRequest(
+            counterMode: ReprintCounterMode.nextNumber,
+          ).toJson(),
+        ),
+      )).body,
+    ) as Map<String, dynamic>;
+    expect(histReprintNext['counterRangeUsed'], equals('sira:02'));
+    expect(histReprintNext['resolvedDataSnapshot']['lot_no'], equals('03502'));
   });
 }

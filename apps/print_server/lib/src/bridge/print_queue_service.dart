@@ -111,10 +111,11 @@ class PrintQueueService {
 
     final now = DateTime.now().toUtc();
     final jobId = 'job_${now.microsecondsSinceEpoch}_${++_jobSeq}';
-    final mergedSnapshot = <String, String>{
-      ...?resolved.variant?.fieldValues,
-      ...request.runtimeData,
-    };
+    final initialSnapshot = _variables.buildPrintDataSnapshot(
+      effective: resolved.effective,
+      runtimeData: request.runtimeData,
+      now: now,
+    );
 
     var job = PrintJobRecord(
       id: jobId,
@@ -125,7 +126,7 @@ class PrintQueueService {
       protocolUsed: protocolId,
       copies: copies,
       status: PrintJobStatus.queued,
-      resolvedDataSnapshot: mergedSnapshot,
+      resolvedDataSnapshot: initialSnapshot,
       createdAt: now,
     );
     await _printJobs.insert(job);
@@ -225,8 +226,21 @@ class PrintQueueService {
           );
         }
 
+        final firstRowCounters = <String, String>{
+          for (final e in counterPlans.entries)
+            if (e.value.formattedValues.isNotEmpty)
+              e.key: e.value.formattedValues.first,
+        };
+        final finalSnapshot = _variables.buildPrintDataSnapshot(
+          effective: resolved.effective,
+          runtimeData: request.runtimeData,
+          counterValues: firstRowCounters,
+          now: now,
+        );
+
         job = job.copyWith(
           status: PrintJobStatus.completed,
+          resolvedDataSnapshot: finalSnapshot,
           counterRangeUsed: rangeSummaries.isEmpty
               ? null
               : rangeSummaries.join(', '),
@@ -267,13 +281,14 @@ class PrintQueueService {
         request.runtimePrinterIdOverride ?? original.printerId;
     final copies = request.copies ?? original.copies;
 
+    final base = await _baseTemplates.findById(original.baseTemplateId);
     Map<String, int> counterStartOverrides = const {};
     var persistCounterOverrides = true;
+    var reprintRuntimeData = original.resolvedDataSnapshot;
 
     if (request.counterMode == ReprintCounterMode.sameNumber &&
         original.counterRangeUsed != null &&
         original.counterRangeUsed!.isNotEmpty) {
-      final base = await _baseTemplates.findById(original.baseTemplateId);
       final parsedStarts = parseCounterStartValuesFromRange(
         original.counterRangeUsed,
         configs: base?.counterDefaults ?? const {},
@@ -282,6 +297,17 @@ class PrintQueueService {
         counterStartOverrides = parsedStarts;
         persistCounterOverrides = false;
       }
+    } else if (request.counterMode == ReprintCounterMode.nextNumber &&
+        base != null &&
+        base.computedFields.isNotEmpty) {
+      // Allow computed fields (e.g. lot_no referencing a counter) to recompute
+      // from the newly allocated sequential counter instead of reusing the old
+      // snapshotted value.
+      reprintRuntimeData = {
+        for (final entry in original.resolvedDataSnapshot.entries)
+          if (!base.computedFields.containsKey(entry.key))
+            entry.key: entry.value,
+      };
     }
 
     return enqueueAndPrint(
@@ -290,7 +316,7 @@ class PrintQueueService {
         variantId: original.variantId,
         runtimePrinterIdOverride: runtimePrinterOverride,
         copies: copies,
-        runtimeData: original.resolvedDataSnapshot,
+        runtimeData: reprintRuntimeData,
         counterStartOverrides: counterStartOverrides,
         persistCounterOverrides: persistCounterOverrides,
       ),
