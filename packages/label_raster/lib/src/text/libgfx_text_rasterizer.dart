@@ -18,18 +18,31 @@ import '../dithering/dithering.dart';
 class LibGfxTextRasterizer implements TextRasterizer {
   LibGfxTextRasterizer({
     Map<String, Uint8List> fontFamilies = const {},
+    Map<String, Uint8List> boldFontFamilies = const {},
     Uint8List? defaultFontBytes,
+    Uint8List? defaultBoldFontBytes,
   }) : _fonts = Map<String, Uint8List>.from(fontFamilies),
+       _boldFonts = Map<String, Uint8List>.from(boldFontFamilies),
        _defaultFontBytes =
            defaultFontBytes ??
-           (fontFamilies.isNotEmpty ? fontFamilies.values.first : null);
+           (fontFamilies.isNotEmpty ? fontFamilies.values.first : null),
+       _defaultBoldFontBytes =
+           defaultBoldFontBytes ??
+           (boldFontFamilies.isNotEmpty ? boldFontFamilies.values.first : null);
 
   final Map<String, Uint8List> _fonts;
+  final Map<String, Uint8List> _boldFonts;
   final Uint8List? _defaultFontBytes;
+  final Uint8List? _defaultBoldFontBytes;
 
-  /// Registers a TTF font byte buffer under [familyName] at runtime.
+  /// Registers a regular TTF font byte buffer under [familyName] at runtime.
   void registerFont(String familyName, Uint8List ttfBytes) {
     _fonts[familyName] = ttfBytes;
+  }
+
+  /// Registers a bold TTF font byte buffer under [familyName] at runtime.
+  void registerBoldFont(String familyName, Uint8List ttfBytes) {
+    _boldFonts[familyName] = ttfBytes;
   }
 
   bool get hasLoadedFonts => _defaultFontBytes != null || _fonts.isNotEmpty;
@@ -47,7 +60,13 @@ class LibGfxTextRasterizer implements TextRasterizer {
     );
     final canvasW = bounds.widthDots;
     final canvasH = bounds.heightDots;
-    final fontBytes = _fonts[request.fontFamily] ?? _defaultFontBytes;
+
+    final boldFontBytes = request.bold
+        ? (_boldFonts[request.fontFamily] ?? _defaultBoldFontBytes)
+        : null;
+    final fontBytes =
+        boldFontBytes ?? _fonts[request.fontFamily] ?? _defaultFontBytes;
+    final synthesizeBold = request.bold && boldFontBytes == null;
 
     if (fontBytes == null) {
       return _rasterizeFallbackBlock(request, canvasW, canvasH);
@@ -76,11 +95,9 @@ class LibGfxTextRasterizer implements TextRasterizer {
       }
     }
 
-    engine.fontSize = request.fontSizeDots.clamp(8.0, 400.0);
+    var effectiveFontSize = request.fontSizeDots.clamp(8.0, 400.0);
+    engine.fontSize = effectiveFontSize;
     engine.fillStyle = fgColor;
-    // libgfx uses Y-up user space (y = height is top edge, y = 0 is bottom edge)
-    // and maps to top-down Bitmap pixels automatically. Place Line 0 at
-    // `height - ascentPx` and step downward (`- i * lineHeight`).
     engine.textBaseline = gfx.TextBaseline.alphabetic;
     engine.textAlign = switch (request.alignment) {
       TextAlignment.left => gfx.TextAlign.left,
@@ -94,20 +111,49 @@ class LibGfxTextRasterizer implements TextRasterizer {
       TextAlignment.right => width.toDouble(),
     };
 
-    final lines = _wrapLines(request.text, width.toDouble(), engine);
+    // Determine how many lines can physically fit inside `height`. If the box
+    // is single-line tall (e.g. 6mm box for 16pt text), NEVER wrap words onto
+    // an invisible 2nd line; instead gently fit font size to box width so minor
+    // cross-font metric differences (e.g. Roboto vs Arial) never clip words.
+    final explicitLines = request.text.split('\n');
+    final initialLineHeight = effectiveFontSize * 1.15;
+    final canFitMultipleLines = height >= initialLineHeight * 1.65;
+
+    late final List<String> lines;
+    if (!canFitMultipleLines && explicitLines.length == 1) {
+      final singleLine = request.text;
+      final measured = engine.measureText(singleLine).width;
+      if (measured > width && measured > 0) {
+        final ratio = (width / measured) * 0.99;
+        effectiveFontSize = (effectiveFontSize * ratio).clamp(6.0, 400.0);
+        engine.fontSize = effectiveFontSize;
+      }
+      lines = [singleLine];
+    } else {
+      lines = _wrapLines(request.text, width.toDouble(), engine);
+    }
+
     final sampleMetrics = engine.measureText('İĞÜŞÖÇAg');
     final ascentPx = sampleMetrics.ascent.abs() > 0
         ? sampleMetrics.ascent.abs()
-        : engine.fontSize * 0.85;
+        : effectiveFontSize * 0.85;
     final descentPx = sampleMetrics.descent.abs() > 0
         ? sampleMetrics.descent.abs()
-        : engine.fontSize * 0.22;
-    final lineHeight = engine.fontSize * 1.18;
+        : effectiveFontSize * 0.22;
+    final lineHeight = effectiveFontSize * 1.18;
+
+    // For a single-line box, keep top-aligned baseline safely inside [descent, height].
     for (var i = 0; i < lines.length; i++) {
-      final baselineY = height - ascentPx - i * lineHeight;
+      var baselineY = height - ascentPx - i * lineHeight;
+      if (lines.length == 1 && baselineY < descentPx && height > ascentPx) {
+        baselineY = (height - ascentPx + descentPx) / 2.0;
+      }
       if (baselineY + ascentPx < 0) break;
       if (baselineY - descentPx > height) continue;
       engine.fillText(lines[i], drawX, baselineY);
+      if (synthesizeBold) {
+        engine.fillText(lines[i], drawX + 1.0, baselineY);
+      }
     }
 
     final luminance = List<double>.filled(canvasW * canvasH, 255.0);

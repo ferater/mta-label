@@ -38,10 +38,11 @@ class ZplPrinterCompiler implements PrinterCompiler {
 
   @override
   Future<CompiledPrintPayload> compile(
-    ResolvedLabel label,
+    ResolvedLabel rawLabel,
     PrinterProfile printer, {
     CompileOptions options = const CompileOptions(),
   }) async {
+    final label = orientResolvedLabel(rawLabel);
     final dpi = printer.dpi;
     final widthDots = DotConverter.umToDots(label.media.widthUm, dpi);
     final heightDots = DotConverter.umToDots(label.media.heightUm, dpi);
@@ -183,7 +184,17 @@ class ZplPrinterCompiler implements PrinterCompiler {
     };
     final escaped = _escapeZplData(el.text);
 
-    buf.write('^FO$x,$y');
+    final vis = computeOrthogonalVisualBoxUm(
+      xUm: el.xUm,
+      yUm: el.yUm,
+      widthUm: el.widthUm,
+      heightUm: el.heightUm,
+      rotation: el.rotation,
+    );
+    final foX = math.max(0, DotConverter.umToDots(vis.leftUm, dpi));
+    final foY = math.max(0, DotConverter.umToDots(vis.topUm, dpi));
+
+    buf.write('^FO$foX,$foY');
     if (el.invertColors) {
       buf.write('^FR');
     }
@@ -208,8 +219,6 @@ class ZplPrinterCompiler implements PrinterCompiler {
     List<String> warnings,
   ) {
     final dpi = printer.dpi;
-    final x = DotConverter.umToDots(el.xUm, dpi);
-    final y = DotConverter.umToDots(el.yUm, dpi);
     final customHri =
         el.showHumanReadable &&
         !el.symbology.is2D &&
@@ -227,7 +236,17 @@ class ZplPrinterCompiler implements PrinterCompiler {
     final hri = (el.showHumanReadable && !customHri) ? 'Y' : 'N';
     final modW = el.moduleWidthDots.clamp(1, 10);
 
-    buf.write('^FO$x,$y^BY$modW,2,$h');
+    final vis = computeOrthogonalVisualBoxUm(
+      xUm: el.xUm,
+      yUm: el.yUm,
+      widthUm: el.widthUm,
+      heightUm: barHeightUm,
+      rotation: el.rotation,
+    );
+    final foX = math.max(0, DotConverter.umToDots(vis.leftUm, dpi));
+    final foY = math.max(0, DotConverter.umToDots(vis.topUm, dpi));
+
+    buf.write('^FO$foX,$foY^BY$modW,2,$h');
 
     switch (el.symbology) {
       case BarcodeSymbology.code128:

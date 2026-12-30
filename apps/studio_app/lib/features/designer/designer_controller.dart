@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/clipboard/internal_clipboard.dart';
 import 'canvas_geometry.dart';
 import 'command_history.dart';
 
@@ -320,6 +321,9 @@ class DesignerController extends StateNotifier<DesignerState> {
     final prev = _Snapshot(state.baseTemplate, state.activeVariant);
     final now = DateTime.now().toUtc();
     final newIds = <String>{};
+    final usedNames = <String>{
+      for (final l in state.layersTopFirst) l.element.name,
+    };
 
     if (state.activeVariant == null) {
       final nextElements = Map<String, LabelElement>.from(
@@ -328,11 +332,13 @@ class DesignerController extends StateNotifier<DesignerState> {
       final nextOrder = List<String>.from(state.baseTemplate.elementOrder);
       for (final src in selected) {
         final newId = nextElementId(src.typeId);
+        final nextName = nextCopyLayerName(src.name, usedNames);
+        usedNames.add(nextName);
         final map = src.toJson()
           ..['id'] = newId
           ..['xUm'] = src.xUm + offsetUm
           ..['yUm'] = src.yUm + offsetUm
-          ..['name'] = '${src.name} (Kopya)';
+          ..['name'] = nextName;
         nextElements[newId] = LabelElement.fromJson(map);
         nextOrder.add(newId);
         newIds.add(newId);
@@ -354,16 +360,18 @@ class DesignerController extends StateNotifier<DesignerState> {
       final nextAdded = Map<String, LabelElement>.from(v.addedElements);
       for (final src in selected) {
         final newId = nextElementId(src.typeId);
+        final nextName = nextCopyLayerName(src.name, usedNames);
+        usedNames.add(nextName);
         final map = src.toJson()
           ..['id'] = newId
           ..['xUm'] = src.xUm + offsetUm
           ..['yUm'] = src.yUm + offsetUm
-          ..['name'] = '${src.name} (Kopya)';
+          ..['name'] = nextName;
         nextAdded[newId] = LabelElement.fromJson(map);
         newIds.add(newId);
       }
       _commit(
-        'Varyasyonda çoğalt',
+        'Etikette çoğalt',
         prev,
         _Snapshot(
           state.baseTemplate,
@@ -372,6 +380,22 @@ class DesignerController extends StateNotifier<DesignerState> {
       );
     }
     selectElements(newIds);
+  }
+
+  /// Renames layer [elementId] to [newName] (coalesced for live Inspector typing).
+  void renameElement(
+    String elementId,
+    String newName, {
+    String? coalesceKey,
+  }) {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    updateElementProperties(
+      elementId,
+      {ElementPropertyKeys.name: trimmed},
+      description: 'Katmanı yeniden adlandır',
+      coalesceKey: coalesceKey,
+    );
   }
 
   void setZoom(double nextZoom) {

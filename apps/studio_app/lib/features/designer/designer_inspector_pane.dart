@@ -6,6 +6,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
+import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 import 'canvas_geometry.dart';
@@ -58,10 +59,24 @@ class DesignerInspectorPane extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                el.name,
-                style: Theme.of(context).textTheme.titleMedium,
-                overflow: TextOverflow.ellipsis,
+              child: LiveTextField(
+                fieldKey: ValueKey('el_name_${el.id}'),
+                initialValue: el.name,
+                style: Theme.of(context).textTheme.titleSmall,
+                decoration: const InputDecoration(
+                  labelText: 'Katman Adı',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (val) => ctrl.renameElement(
+                  el.id,
+                  val,
+                  coalesceKey: 'el:${el.id}:name',
+                ),
               ),
             ),
             IconButton(
@@ -82,6 +97,7 @@ class DesignerInspectorPane extends StatelessWidget {
               ),
           ],
         ),
+        const SizedBox(height: 10),
         if (isOverridden && state.isEditingVariant) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -751,6 +767,14 @@ class _MediaInspector extends StatelessWidget {
             media.copyWith(heightUm: DotConverter.mmToUm(mm)),
             coalesceKey: 'media:h',
           ),
+        ),
+        const SizedBox(height: 12),
+        PrintOrientationSelector(
+          label: 'Yerleşim (Baskı Yönü)',
+          value: media.printOrientation,
+          media: media,
+          onChanged: (rot) =>
+              ctrl.updateMediaSpec(media.copyWith(printOrientation: rot)),
         ),
         const SizedBox(height: 12),
         TouchSegmentedTabs<MediaSensorType>(

@@ -376,33 +376,40 @@ class DesignerPaletteLayersPane extends StatelessWidget {
                       ],
                     ),
                   ),
-                  child: Tooltip(
-                    message: 'Tuvale sürükleyerek konumlandırın',
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _iconFor(el),
-                          size: 16,
-                          color: isVisible ? null : Theme.of(context).hintColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            el.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isVisible
-                                  ? null
-                                  : Theme.of(context).hintColor,
-                              decoration: isVisible
-                                  ? null
-                                  : TextDecoration.lineThrough,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: () => _showRenameLayerDialog(context, el),
+                    child: Tooltip(
+                      message:
+                          'Tuvale sürükleyin • Yeniden adlandırmak için çift tıklayın',
+                      waitDuration: const Duration(milliseconds: 600),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _iconFor(el),
+                            size: 16,
+                            color: isVisible
+                                ? null
+                                : Theme.of(context).hintColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              el.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isVisible
+                                    ? null
+                                    : Theme.of(context).hintColor,
+                                decoration: isVisible
+                                    ? null
+                                    : TextDecoration.lineThrough,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -476,6 +483,43 @@ class DesignerPaletteLayersPane extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _showRenameLayerDialog(
+    BuildContext context,
+    LabelElement el,
+  ) async {
+    final nameCtrl = TextEditingController(text: el.name);
+    final nextName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Katmanı Yeniden Adlandır'),
+        content: TextField(
+          controller: nameCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Katman Adı',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, nameCtrl.text),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    if (nextName != null && nextName.trim().isNotEmpty) {
+      ctrl.renameElement(el.id, nextName.trim());
+    }
   }
 
   IconData _iconFor(LabelElement el) => switch (el) {

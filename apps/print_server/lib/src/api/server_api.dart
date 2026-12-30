@@ -320,23 +320,15 @@ Router createServerApiRouter({
     Request req,
     String id,
   ) async {
-    final original = await printJobs.findById(id);
-    if (original == null) return _jsonError('Print job not found', 404);
-    final body = await _tryReadJsonMap(req);
-    final runtimePrinterOverride =
-        body['runtimePrinterIdOverride'] as String? ?? original.printerId;
-    final copies = (body['copies'] as num?)?.toInt() ?? original.copies;
-
-    final reprinted = await printQueue.enqueueAndPrint(
-      CreatePrintJobRequest(
-        baseTemplateId: original.baseTemplateId,
-        variantId: original.variantId,
-        runtimePrinterIdOverride: runtimePrinterOverride,
-        copies: copies,
-        runtimeData: original.resolvedDataSnapshot,
-      ),
-    );
-    return _jsonOk(reprinted.toJson(), statusCode: 201);
+    try {
+      final body = await _tryReadJsonMap(req);
+      final dto = ReprintJobRequest.fromJson(body);
+      final reprinted = await printQueue.reprint(id, dto);
+      return _jsonOk(reprinted.toJson(), statusCode: 201);
+    } on StateError catch (err) {
+      final code = err.message.startsWith('Print job not found') ? 404 : 400;
+      return _jsonError(err.message, code);
+    }
   });
 
   // --- Serial Counters ---

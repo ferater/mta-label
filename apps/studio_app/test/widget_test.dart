@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mta_label_domain/mta_label_domain.dart';
+import 'package:mta_studio_app/app/providers.dart';
+import 'package:mta_studio_app/core/clipboard/internal_clipboard.dart';
+import 'package:mta_studio_app/core/widgets/print_orientation_selector.dart';
 import 'package:mta_studio_app/core/widgets/touch_inputs.dart';
 import 'package:mta_studio_app/features/designer/command_history.dart';
 import 'package:mta_studio_app/features/designer/designer_inspector_pane.dart';
 import 'package:mta_studio_app/features/designer/designer_palette_layers_pane.dart';
+import 'package:mta_studio_app/features/print_history/print_history_screen.dart';
 import 'package:mta_studio_app/main.dart';
 
 void main() {
@@ -149,6 +154,54 @@ void main() {
     await tester.tap(find.text('Kalın'));
     await tester.pump();
     expect(bold, isTrue);
+  });
+
+  testWidgets('PrintOrientationSelector maps Portre/Yatay + Çevrildi with live previews', (
+    tester,
+  ) async {
+    var orientation = LabelRotation.deg0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => PrintOrientationSelector(
+              value: orientation,
+              onChanged: (v) => setState(() => orientation = v),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Yazıcı Düzeni'), findsOneWidget);
+    expect(find.text('Ekran Görünümü'), findsOneWidget);
+
+    await tester.tap(find.text('Yatay'));
+    await tester.pump();
+    expect(orientation, equals(LabelRotation.deg90));
+
+    await tester.tap(find.text('Çevrildi'));
+    await tester.pump();
+    expect(orientation, equals(LabelRotation.deg270));
+
+    await tester.tap(find.text('Portre'));
+    await tester.pump();
+    expect(orientation, equals(LabelRotation.deg180));
+  });
+
+  test('nextCopyLayerName produces sequential numbers without stacking (Kopya)', () {
+    expect(nextCopyLayerName('Metin', const ['Metin']), equals('Metin 2'));
+    expect(
+      nextCopyLayerName('Metin 2', const ['Metin', 'Metin 2']),
+      equals('Metin 3'),
+    );
+    expect(
+      nextCopyLayerName(
+        'Metin (Kopya) (Kopya) (Kopya)',
+        const ['Metin', 'Metin 2'],
+      ),
+      equals('Metin 3'),
+    );
   });
 
   testWidgets('StudioShell renders Designer, Printers, and Print Center tabs', (
@@ -341,7 +394,118 @@ void main() {
     await tester.tap(find.text('Yazdır'));
     await tester.pumpAndSettle();
     expect(find.text('Yazdırma Merkezi'), findsOneWidget);
+    expect(find.text('Yazıcı Düzeni'), findsOneWidget);
+    expect(find.text('Ekran Görünümü'), findsOneWidget);
+    final printScrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Sayaç Başlangıç Değerleri'),
+      200,
+      scrollable: printScrollable,
+    );
     expect(find.text('Sayaç Başlangıç Değerleri'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sayacı bu değerden devam ettir'),
+      200,
+      scrollable: printScrollable,
+    );
     expect(find.text('Sayacı bu değerden devam ettir'), findsOneWidget);
+  });
+
+  test('WorkspaceController.upsertPrintJob deduplicates concurrent WS and HTTP updates by id', () {
+    final now = DateTime.utc(2026, 12, 30, 8, 30);
+    final job1Queued = PrintJobRecord(
+      id: 'job_100',
+      baseTemplateId: 'base_1',
+      printerId: 'p_1',
+      printerNameSnapshot: 'Gainscha GA-2408T',
+      protocolUsed: 'tspl',
+      copies: 1,
+      status: PrintJobStatus.queued,
+      createdAt: now,
+    );
+    final job1Completed = job1Queued.copyWith(
+      status: PrintJobStatus.completed,
+      counterRangeUsed: 'sira:0011',
+      completedAt: now,
+    );
+
+    final afterWsQueued = WorkspaceController.upsertPrintJob(const [], job1Queued);
+    expect(afterWsQueued.length, equals(1));
+    expect(afterWsQueued.first.status, equals(PrintJobStatus.queued));
+
+    final afterWsDone = WorkspaceController.upsertPrintJob(afterWsQueued, job1Completed);
+    expect(afterWsDone.length, equals(1));
+    expect(afterWsDone.first.status, equals(PrintJobStatus.completed));
+
+    // HTTP response arrives with the same job id -> MUST NOT create a duplicate row!
+    final afterHttpDone = WorkspaceController.upsertPrintJob(afterWsDone, job1Completed);
+    expect(afterHttpDone.length, equals(1));
+    expect(afterHttpDone.first.id, equals('job_100'));
+  });
+
+  testWidgets('PrintHistoryScreen shows readable names, Turkish status, and counter reprint dialog', (tester) async {
+    final now = DateTime.utc(2026, 12, 30, 8, 45, 12);
+    final base = BaseTemplate(
+      id: 'base_pallet',
+      name: 'Palet 80x80',
+      media: const MediaSpec(widthUm: 80000, heightUm: 80000),
+      elements: const {},
+      elementOrder: const [],
+      createdAt: now,
+      updatedAt: now,
+    );
+    final variant = ProductVariant(
+      id: 'var_acidic',
+      baseTemplateId: 'base_pallet',
+      sku: 'ACID-5L',
+      name: 'Acidic Hemodialysis 5L',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final job = PrintJobRecord(
+      id: 'job_9',
+      baseTemplateId: 'base_pallet',
+      variantId: 'var_acidic',
+      printerId: 'p_ga',
+      printerNameSnapshot: 'Gainscha GA-2408T',
+      protocolUsed: 'tspl',
+      copies: 1,
+      status: PrintJobStatus.completed,
+      counterRangeUsed: 'sira:0009',
+      createdAt: now,
+    );
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(workspaceProvider.notifier).state = WorkspaceDataState(
+      printers: const [],
+      baseTemplates: [base],
+      variants: [variant],
+      printJobs: [job],
+      printerStatuses: const {},
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PrintHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Acidic Hemodialysis 5L'), findsOneWidget);
+    expect(find.textContaining('Şablon: Palet 80x80'), findsOneWidget);
+    expect(find.textContaining('Sayaç: sira:0009'), findsOneWidget);
+    expect(find.text('Tamamlandı'), findsOneWidget);
+    expect(find.textContaining('base_pallet'), findsNothing);
+
+    await tester.tap(find.byTooltip('Tekrar Yazdır'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aynı Numarayı Tekrar Bas'), findsOneWidget);
+    expect(find.text('Sıradaki Numarayla Bas'), findsOneWidget);
+
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
   });
 }

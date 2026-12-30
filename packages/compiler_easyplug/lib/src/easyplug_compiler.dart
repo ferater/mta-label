@@ -50,10 +50,11 @@ class EasyPlugPrinterCompiler implements PrinterCompiler {
 
   @override
   Future<CompiledPrintPayload> compile(
-    ResolvedLabel label,
+    ResolvedLabel rawLabel,
     PrinterProfile printer, {
     CompileOptions options = const CompileOptions(),
   }) async {
+    final label = orientResolvedLabel(rawLabel);
     final mode = options.overrideTextRenderMode ?? printer.textRenderMode;
     final warnings = <String>[];
     final out = BytesBuilder(copy: false);
@@ -156,8 +157,9 @@ class EasyPlugPrinterCompiler implements PrinterCompiler {
     final needsTurkishFallback =
         mode == TextRenderMode.fullRaster ||
         (mode == TextRenderMode.smartHybrid &&
-            containsNonAscii(el.text) &&
-            !hasResidentUnicodeTtf);
+            ((containsNonAscii(el.text) && !hasResidentUnicodeTtf) ||
+                (el.isOrthogonalRotation &&
+                    el.rotation != LabelRotation.deg0)));
 
     if (needsTurkishFallback && options.textRasterizer != null) {
       final bounds = computeRotatedBounds(

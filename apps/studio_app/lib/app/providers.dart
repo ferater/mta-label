@@ -151,6 +151,23 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
     _wsReconnectTimer = Timer(const Duration(seconds: 5), _connectLiveWebSocket);
   }
 
+  /// Pure, idempotent upsert by [PrintJobRecord.id] so concurrent WebSocket
+  /// events and HTTP responses never create duplicate rows in Print History.
+  @visibleForTesting
+  static List<PrintJobRecord> upsertPrintJob(
+    List<PrintJobRecord> current,
+    PrintJobRecord job,
+  ) {
+    final idx = current.indexWhere((j) => j.id == job.id);
+    if (idx == -1) {
+      return [job, ...current];
+    }
+    return [
+      for (var i = 0; i < current.length; i++)
+        if (i == idx) job else current[i],
+    ];
+  }
+
   void _handleServerEvent(ServerEventMessage event) {
     if (_disposed) return;
     switch (event.type) {
@@ -161,14 +178,9 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
         );
       case ServerEventMessage.printJobUpdated:
         final job = PrintJobRecord.fromJson(event.payload);
-        final exists = state.printJobs.any((j) => j.id == job.id);
-        final nextJobs = exists
-            ? [
-                for (final j in state.printJobs)
-                  if (j.id == job.id) job else j,
-              ]
-            : [job, ...state.printJobs];
-        state = state.copyWith(printJobs: nextJobs);
+        state = state.copyWith(
+          printJobs: upsertPrintJob(state.printJobs, job),
+        );
         if (job.status == PrintJobStatus.completed) {
           unawaited(_refreshCountersOnly());
         }
@@ -373,6 +385,7 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
     bool forceDirectTcp = false,
     bool exportAsFileOnly = false,
     String? protocolOverride,
+    LabelRotation? printOrientationOverride,
   }) async {
     final protocol = protocolOverride ?? targetPrinter.protocolId;
     final request = CreatePrintJobRequest(
@@ -382,6 +395,7 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
       variantSnapshot: useUnsavedSnapshots ? variant : null,
       runtimePrinterIdOverride: targetPrinter.id,
       protocolOverride: protocol,
+      printOrientationOverride: printOrientationOverride,
       copies: copies,
       runtimeData: runtimeData,
       counterScopes: counterScopes,
@@ -400,6 +414,7 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
               copies: copies,
               runtimeData: runtimeData,
               counterStartOverrides: counterStartOverrides,
+              printOrientationOverride: printOrientationOverride,
             )).bytes;
       final ext = _ref
           .read(localCompilerRegistryProvider)
@@ -421,7 +436,7 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
 
     if (!forceDirectTcp && _ref.read(serverConnectedProvider)) {
       final job = await _api.enqueuePrintJob(request);
-      state = state.copyWith(printJobs: [job, ...state.printJobs]);
+      state = state.copyWith(printJobs: upsertPrintJob(state.printJobs, job));
       if (job.status == PrintJobStatus.completed) {
         unawaited(_refreshCountersOnly());
         final range = job.counterRangeUsed != null
@@ -441,6 +456,7 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
       copies: copies,
       runtimeData: runtimeData,
       counterStartOverrides: counterStartOverrides,
+      printOrientationOverride: printOrientationOverride,
     );
 
     if (supportsDirectTcp9100 && targetPrinter.host.isNotEmpty) {
@@ -458,7 +474,9 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
         createdAt: DateTime.now().toUtc(),
         completedAt: DateTime.now().toUtc(),
       );
-      state = state.copyWith(printJobs: [localJob, ...state.printJobs]);
+      state = state.copyWith(
+        printJobs: upsertPrintJob(state.printJobs, localJob),
+      );
       return 'Direkt TCP 9100 ile ${targetPrinter.host}:${targetPrinter.port} adresine gönderildi.';
     }
 
@@ -479,11 +497,13 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
     required int copies,
     required Map<String, String> runtimeData,
     Map<String, int> counterStartOverrides = const {},
+    LabelRotation? printOrientationOverride,
   }) {
     final effective = _inheritance.resolve(base, variant);
     final counterKeys = _variables.extractCounterKeys(
       effective.elements,
       printableOnly: true,
+      computedFields: base.computedFields,
     );
     final counterValues = <String, String>{
       for (final key in counterKeys)
@@ -492,11 +512,14 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
               (base.counterDefaults[key] ?? const CounterConfig()).startValue,
         ),
     };
-    final ir = _variables.buildResolvedLabel(
-      effective: effective,
-      runtimeData: runtimeData,
-      counterValues: counterValues,
-      copies: copies,
+    final ir = orientResolvedLabel(
+      _variables.buildResolvedLabel(
+        effective: effective,
+        runtimeData: runtimeData,
+        counterValues: counterValues,
+        copies: copies,
+      ),
+      overrideOrientation: printOrientationOverride,
     );
     final compiler = _ref.read(localCompilerRegistryProvider).getRequired(protocol);
     return compiler.compile(
@@ -512,16 +535,25 @@ class WorkspaceController extends StateNotifier<WorkspaceDataState> {
   Future<String> reprintHistoryJob(
     PrintJobRecord job, {
     String? overridePrinterId,
+    int? copies,
+    ReprintCounterMode counterMode = ReprintCounterMode.sameNumber,
   }) async {
     if (_ref.read(serverConnectedProvider)) {
       final res = await _api.reprintJob(
         job.id,
         runtimePrinterIdOverride: overridePrinterId,
+        copies: copies,
+        counterMode: counterMode,
       );
-      state = state.copyWith(printJobs: [res, ...state.printJobs]);
-      return res.status == PrintJobStatus.completed
-          ? 'Yeniden yazdırma tamamlandı (${res.printerNameSnapshot}).'
-          : 'Yeniden yazdırma hatası: ${res.errorMessage}';
+      state = state.copyWith(printJobs: upsertPrintJob(state.printJobs, res));
+      if (res.status == PrintJobStatus.completed) {
+        unawaited(_refreshCountersOnly());
+        final range = res.counterRangeUsed != null
+            ? ' (${res.counterRangeUsed})'
+            : '';
+        return 'Yeniden yazdırma tamamlandı — ${res.printerNameSnapshot}$range.';
+      }
+      return 'Yeniden yazdırma hatası: ${res.errorMessage ?? res.status.name}';
     }
     return 'Yeniden yazdırma için merkezi sunucuya bağlanın.';
   }

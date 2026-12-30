@@ -8,6 +8,7 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
 import '../../core/printing/direct_tcp.dart';
+import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 import 'print_prompt_panel.dart';
@@ -23,6 +24,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
   String? _baseId;
   String? _variantId;
   String? _runtimePrinterOverrideId;
+  LabelRotation? _runtimeOrientationOverride;
   CounterScope _counterScope = CounterScope.variant;
   int _copies = 1;
   Map<String, String> _promptFieldOverrides = const {};
@@ -110,6 +112,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
                       _baseId = val;
                       _variantId = null;
                       _runtimePrinterOverrideId = null;
+                      _runtimeOrientationOverride = null;
                       _promptFieldOverrides = const {};
                       _counterStartOverrides = const {};
                     }),
@@ -189,6 +192,20 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
                       TouchNumberPreset(50),
                     ],
                     onChanged: (v) => setState(() => _copies = v),
+                  ),
+                  const SizedBox(height: 14),
+                  PrintOrientationSelector(
+                    label: _runtimeOrientationOverride == null
+                        ? 'Yerleşim / Baskı Yönü (Şablon Varsayılanı)'
+                        : 'Yerleşim / Baskı Yönü (Anlık Değiştirildi)',
+                    value:
+                        _runtimeOrientationOverride ??
+                        base.media.printOrientation,
+                    media: base.media,
+                    onChanged: (rot) => setState(
+                      () => _runtimeOrientationOverride =
+                          rot == base.media.printOrientation ? null : rot,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   TouchSegmentedTabs<CounterScope>(
@@ -390,6 +407,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
               persistCounterOverrides: _persistCounterOverrides,
               exportAsFileOnly: exportAsFileOnly,
               protocolOverride: protocolOverride,
+              printOrientationOverride: _runtimeOrientationOverride,
             );
       }
       if (mounted) {

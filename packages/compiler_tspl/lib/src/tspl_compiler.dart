@@ -38,10 +38,11 @@ class TsplPrinterCompiler implements PrinterCompiler {
 
   @override
   Future<CompiledPrintPayload> compile(
-    ResolvedLabel label,
+    ResolvedLabel rawLabel,
     PrinterProfile printer, {
     CompileOptions options = const CompileOptions(),
   }) async {
+    final label = orientResolvedLabel(rawLabel);
     final dpi = printer.dpi;
     final mode = options.overrideTextRenderMode ?? printer.textRenderMode;
     final warnings = <String>[];
@@ -97,6 +98,41 @@ class TsplPrinterCompiler implements PrinterCompiler {
     );
   }
 
+  ({int x, int y}) _tsplAnchorDots({
+    required int xUm,
+    required int yUm,
+    required int widthUm,
+    required int heightUm,
+    required LabelRotation rotation,
+    required int dpi,
+  }) {
+    final vis = computeOrthogonalVisualBoxUm(
+      xUm: xUm,
+      yUm: yUm,
+      widthUm: widthUm,
+      heightUm: heightUm,
+      rotation: rotation,
+    );
+    return switch (rotation) {
+      LabelRotation.deg0 => (
+        x: math.max(0, DotConverter.umToDots(vis.leftUm, dpi)),
+        y: math.max(0, DotConverter.umToDots(vis.topUm, dpi)),
+      ),
+      LabelRotation.deg90 => (
+        x: math.max(0, DotConverter.umToDots(vis.leftUm + vis.widthUm, dpi)),
+        y: math.max(0, DotConverter.umToDots(vis.topUm, dpi)),
+      ),
+      LabelRotation.deg180 => (
+        x: math.max(0, DotConverter.umToDots(vis.leftUm + vis.widthUm, dpi)),
+        y: math.max(0, DotConverter.umToDots(vis.topUm + vis.heightUm, dpi)),
+      ),
+      LabelRotation.deg270 => (
+        x: math.max(0, DotConverter.umToDots(vis.leftUm, dpi)),
+        y: math.max(0, DotConverter.umToDots(vis.topUm + vis.heightUm, dpi)),
+      ),
+    };
+  }
+
   /// Immediate TSPL status query (`<ESC>!?` / `0x1B 0x21 0x3F`).
   @override
   Uint8List buildStatusQueryCommand() =>
@@ -143,8 +179,11 @@ class TsplPrinterCompiler implements PrinterCompiler {
         !el.isOrthogonalRotation ||
         mode == TextRenderMode.fullRaster ||
         (mode == TextRenderMode.smartHybrid &&
-            containsNonAscii(el.text) &&
-            !useUtf8);
+            ((containsNonAscii(el.text) && !useUtf8) ||
+                el.rotation != LabelRotation.deg0 ||
+                el.alignment != TextAlignment.left ||
+                el.bold ||
+                el.invertColors));
 
     if (needsRaster && options.textRasterizer != null) {
       final bounds = computeRotatedBounds(
@@ -190,7 +229,18 @@ class TsplPrinterCompiler implements PrinterCompiler {
     final scale = el.fontSizePt.round().clamp(6, 200);
     final escaped = el.text.replaceAll('"', r'\["]').replaceAll('\r', '').replaceAll('\n', ' ');
 
-    _writeAscii(out, 'TEXT $x,$y,"$fontName",${el.rotation.degrees},$scale,$scale,"');
+    final anchor = _tsplAnchorDots(
+      xUm: el.xUm,
+      yUm: el.yUm,
+      widthUm: el.widthUm,
+      heightUm: el.heightUm,
+      rotation: el.rotation,
+      dpi: dpi,
+    );
+    _writeAscii(
+      out,
+      'TEXT ${anchor.x},${anchor.y},"$fontName",${el.rotation.degrees},$scale,$scale,"',
+    );
     if (useUtf8) {
       out.add(utf8.encode(escaped));
     } else {
@@ -209,8 +259,6 @@ class TsplPrinterCompiler implements PrinterCompiler {
     bool useUtf8,
   ) {
     final dpi = printer.dpi;
-    final x = DotConverter.umToDots(el.xUm, dpi);
-    final y = DotConverter.umToDots(el.yUm, dpi);
     final w = math.max(16, DotConverter.umToDots(el.widthUm, dpi));
     final rot = el.rotation.degrees;
 
@@ -227,6 +275,16 @@ class TsplPrinterCompiler implements PrinterCompiler {
         ? math.max(4000, el.heightUm - hriHeightUm - hriGapUm)
         : el.heightUm;
     final h = math.max(16, DotConverter.umToDots(barHeightUm, dpi));
+    final anchor = _tsplAnchorDots(
+      xUm: el.xUm,
+      yUm: el.yUm,
+      widthUm: el.widthUm,
+      heightUm: barHeightUm,
+      rotation: el.rotation,
+      dpi: dpi,
+    );
+    final x = anchor.x;
+    final y = anchor.y;
 
     final readable = (!el.showHumanReadable || customHri)
         ? 0
@@ -302,7 +360,20 @@ class TsplPrinterCompiler implements PrinterCompiler {
         final estModules = estimateDataMatrixModules(safeData);
         final dmW = math.max(w, estModules * mod + mod * 2);
         final dmH = math.max(h, estModules * mod + mod * 2);
-        _writeAscii(out, 'DMATRIX $x,$y,$dmW,$dmH,x$mod,"$safeData"\r\n');
+        final vis = computeOrthogonalVisualBoxUm(
+          xUm: el.xUm,
+          yUm: el.yUm,
+          widthUm: el.widthUm,
+          heightUm: el.heightUm,
+          rotation: el.rotation,
+        );
+        final dmX = math.max(0, DotConverter.umToDots(vis.leftUm, dpi));
+        final dmY = math.max(0, DotConverter.umToDots(vis.topUm, dpi));
+        final rotParam = rot != 0 ? ',r$rot' : '';
+        _writeAscii(
+          out,
+          'DMATRIX $dmX,$dmY,$dmW,$dmH,x$mod$rotParam,"$safeData"\r\n',
+        );
       case BarcodeSymbology.pdf417:
         _writeAscii(out, 'PDF417 $x,$y,$w,$h,$rot,"$safeData"\r\n');
     }

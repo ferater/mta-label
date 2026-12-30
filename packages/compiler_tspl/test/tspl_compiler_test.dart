@@ -216,4 +216,56 @@ void main() {
     expect(tspl, contains('TEXT 48,'));
     expect(tspl, contains(',"0",0,14,14,"ABC-12345"'));
   });
+
+  test('rotates whole label 90° CW into swapped physical roll SIZE and rotated anchors', () async {
+    const compiler = TsplPrinterCompiler();
+    final orientedLabel = ResolvedLabel(
+      media: const MediaSpec(
+        widthUm: 100000,
+        heightUm: 50000,
+        printOrientation: LabelRotation.deg90,
+      ),
+      elements: const [
+        ResolvedText(
+          id: 't1',
+          xUm: 10000,
+          yUm: 5000,
+          widthUm: 60000,
+          heightUm: 8000,
+          rotation: LabelRotation.deg0,
+          text: 'ACIDIC HEMODIALYSIS',
+          fontFamily: 'DejaVuSans',
+          fontSizePt: 12,
+          bold: true,
+          italic: false,
+          alignment: TextAlignment.center,
+          wordWrap: false,
+          maxLines: 1,
+          invertColors: false,
+        ),
+        ResolvedBarcode(
+          id: 'dm1',
+          xUm: 75000,
+          yUm: 10000,
+          widthUm: 20000,
+          heightUm: 20000,
+          rotation: LabelRotation.deg0,
+          symbology: BarcodeSymbology.dataMatrix,
+          data: '261203503',
+          showHumanReadable: false,
+          moduleWidthDots: 5,
+          qrErrorCorrection: QrErrorCorrection.medium,
+        ),
+      ],
+    );
+    final payload = await compiler.compile(
+      orientedLabel,
+      ga2408t,
+      options: CompileOptions(textRasterizer: LibGfxTextRasterizer()),
+    );
+    final tspl = latin1.decode(payload.bytes);
+    expect(tspl, contains('SIZE 50 mm, 100 mm'));
+    expect(tspl, contains('BITMAP '));
+    expect(tspl, contains(',r90,"261203503"'));
+  });
 }

@@ -42,6 +42,22 @@ class CounterConfig {
     return '$prefix$digits$suffix';
   }
 
+  /// Inverse of [formatValue] — strips configured [prefix] and [suffix] and
+  /// parses the integer value, returning `null` if [formatted] does not match.
+  int? parseFormattedValue(String formatted) {
+    var body = formatted.trim();
+    if (prefix.isNotEmpty) {
+      if (!body.startsWith(prefix)) return null;
+      body = body.substring(prefix.length);
+    }
+    if (suffix.isNotEmpty) {
+      if (!body.endsWith(suffix)) return null;
+      body = body.substring(0, body.length - suffix.length);
+    }
+    if (body.isEmpty) return null;
+    return int.tryParse(body);
+  }
+
   CounterConfig copyWith({
     int? startValue,
     int? step,
@@ -188,4 +204,37 @@ class SerialCounter {
           : DateTime.now().toUtc(),
     );
   }
+}
+
+/// Parses starting integer counter values from a persisted
+/// `PrintJobRecord.counterRangeUsed` summary string such as:
+/// - `'sira:0009'` -> `{'sira': 9}`
+/// - `'serial:SN-0100..SN-0104, batch:001..003'` -> `{'serial': 100, 'batch': 1}`
+///
+/// Uses [configs] when provided to strip configured `prefix` and `suffix`.
+Map<String, int> parseCounterStartValuesFromRange(
+  String? counterRangeUsed, {
+  Map<String, CounterConfig> configs = const {},
+}) {
+  if (counterRangeUsed == null || counterRangeUsed.trim().isEmpty) {
+    return const {};
+  }
+  final result = <String, int>{};
+  for (final rawSegment in counterRangeUsed.split(',')) {
+    final segment = rawSegment.trim();
+    final colonIdx = segment.indexOf(':');
+    if (colonIdx <= 0 || colonIdx >= segment.length - 1) continue;
+    final key = segment.substring(0, colonIdx).trim();
+    final rangePart = segment.substring(colonIdx + 1).trim();
+    if (key.isEmpty || rangePart.isEmpty) continue;
+    final firstFormatted = rangePart.split('..').first.trim();
+    final config = configs[key];
+    final parsed =
+        config?.parseFormattedValue(firstFormatted) ??
+        int.tryParse(firstFormatted);
+    if (parsed != null) {
+      result[key] = parsed;
+    }
+  }
+  return Map<String, int>.unmodifiable(result);
 }

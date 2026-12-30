@@ -201,12 +201,6 @@ class PrintPromptPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Başarısız baskı sonrası veya özel serileme için başlangıç numarasını '
-            'değiştirebilirsiniz.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-          ),
           const SizedBox(height: 8),
           for (final key in allCounterKeys) ...[
             _buildCounterRow(

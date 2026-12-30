@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../designer/designer_controller.dart';
 import '../products/products_screen.dart';
@@ -80,7 +81,8 @@ class TemplatesScreen extends ConsumerWidget {
                             ),
                             Text(
                               '${DotConverter.umToMm(base.media.widthUm).toStringAsFixed(0)}×'
-                              '${DotConverter.umToMm(base.media.heightUm).toStringAsFixed(0)} mm  •  '
+                              '${DotConverter.umToMm(base.media.heightUm).toStringAsFixed(0)} mm'
+                              '${base.media.printOrientation != LabelRotation.deg0 ? " • Yön: ${base.media.printOrientation.degrees}°" : ""}  •  '
                               '${base.elements.length} öge  •  '
                               'Varsayılan Yazıcı: ${defaultPrinter?.name ?? "Atanmamış"}',
                               style: Theme.of(context).textTheme.bodySmall,
@@ -238,6 +240,7 @@ class TemplatesScreen extends ConsumerWidget {
     final nameCtrl = TextEditingController();
     var wMm = 80.0;
     var hMm = 80.0;
+    var orientation = LabelRotation.deg0;
     String? selectedPrinterId = printers.isNotEmpty ? printers.first.id : null;
 
     final created = await showDialog<bool>(
@@ -246,9 +249,10 @@ class TemplatesScreen extends ConsumerWidget {
         builder: (ctx, setState) => AlertDialog(
           title: const Text('Yeni Base Şablon'),
           content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
@@ -291,6 +295,13 @@ class TemplatesScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
+                PrintOrientationSelector(
+                  label: 'Yerleşim (Baskı Yönü)',
+                  value: orientation,
+                  compact: true,
+                  onChanged: (v) => setState(() => orientation = v),
+                ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
                   initialValue: selectedPrinterId,
                   decoration: const InputDecoration(
@@ -306,6 +317,7 @@ class TemplatesScreen extends ConsumerWidget {
                   onChanged: (v) => setState(() => selectedPrinterId = v),
                 ),
               ],
+            ),
             ),
           ),
           actions: [
@@ -331,6 +343,7 @@ class TemplatesScreen extends ConsumerWidget {
       media: MediaSpec(
         widthUm: DotConverter.mmToUm(wMm),
         heightUm: DotConverter.mmToUm(hMm),
+        printOrientation: orientation,
       ),
       elements: const {},
       elementOrder: const [],
@@ -349,6 +362,7 @@ class TemplatesScreen extends ConsumerWidget {
     final nameCtrl = TextEditingController(text: base.name);
     var wMm = DotConverter.umToMm(base.media.widthUm);
     var hMm = DotConverter.umToMm(base.media.heightUm);
+    var orientation = base.media.printOrientation;
     String? selectedPrinterId = printers.any((p) => p.id == base.defaultPrinterId)
         ? base.defaultPrinterId
         : null;
@@ -359,9 +373,10 @@ class TemplatesScreen extends ConsumerWidget {
         builder: (ctx, setState) => AlertDialog(
           title: Text('Base Şablon Ayarları — ${base.name}'),
           content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
@@ -402,6 +417,14 @@ class TemplatesScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                PrintOrientationSelector(
+                  label: 'Yerleşim (Baskı Yönü)',
+                  value: orientation,
+                  media: base.media,
+                  compact: true,
+                  onChanged: (v) => setState(() => orientation = v),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
@@ -430,6 +453,7 @@ class TemplatesScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            ),
           ),
           actions: [
             TextButton(
@@ -454,6 +478,7 @@ class TemplatesScreen extends ConsumerWidget {
       media: base.media.copyWith(
         widthUm: DotConverter.mmToUm(wMm),
         heightUm: DotConverter.mmToUm(hMm),
+        printOrientation: orientation,
       ),
       updatedAt: DateTime.now().toUtc(),
     );

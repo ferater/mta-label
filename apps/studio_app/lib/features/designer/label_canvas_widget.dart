@@ -899,12 +899,97 @@ class LabelCanvasRenderBox extends RenderBox {
       );
     }
 
-    // 8. Millimeter Rulers
+    // 8. Millimeter Rulers & Roll Feed Direction Indicator (NiceLabel-style)
+    _paintFeedDirectionIndicator(canvas, labelRect, media);
     if (_showRulers) {
       _paintRulers(canvas, origin, scale);
     }
 
     canvas.restore();
+  }
+
+  /// Draws a crisp leading-edge feed-direction arrow & physical roll badge
+  /// outside the active exit edge of [labelRect] (`0°` top ↑, `90°` left ←,
+  /// `180°` bottom ↓, `270°` right →).
+  void _paintFeedDirectionIndicator(
+    Canvas canvas,
+    Rect labelRect,
+    MediaSpec media,
+  ) {
+    final orient = media.printOrientation;
+    const color = Color(0xFF10B981);
+    final arrowPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final physW = DotConverter.umToMm(media.physicalWidthUm).toStringAsFixed(0);
+    final physH = DotConverter.umToMm(media.physicalHeightUm).toStringAsFixed(0);
+    final badgeText = orient == LabelRotation.deg0
+        ? 'Çıkış Yönü ↑  ($physW×$physH mm)'
+        : 'Çıkış Yönü ${orient.degrees}°  •  Rulo: $physW×$physH mm';
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: badgeText,
+        style: const TextStyle(
+          color: Color(0xFF10B981),
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    void drawArrow(Offset start, Offset end) {
+      canvas.drawLine(start, end, arrowPaint);
+      final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
+      const headLen = 7.0;
+      const spread = 0.52;
+      final p1 = Offset(
+        end.dx - headLen * math.cos(angle - spread),
+        end.dy - headLen * math.sin(angle - spread),
+      );
+      final p2 = Offset(
+        end.dx - headLen * math.cos(angle + spread),
+        end.dy - headLen * math.sin(angle + spread),
+      );
+      canvas.drawLine(end, p1, arrowPaint);
+      canvas.drawLine(end, p2, arrowPaint);
+    }
+
+    switch (orient) {
+      case LabelRotation.deg0:
+        final cx = labelRect.center.dx;
+        final baseY = labelRect.top - 8;
+        drawArrow(Offset(cx, baseY), Offset(cx, baseY - 14));
+        tp.paint(canvas, Offset(cx + 10, baseY - 14));
+      case LabelRotation.deg180:
+        final cx = labelRect.center.dx;
+        final baseY = labelRect.bottom + 8;
+        drawArrow(Offset(cx, baseY), Offset(cx, baseY + 14));
+        tp.paint(canvas, Offset(cx + 10, baseY));
+      case LabelRotation.deg90:
+        final cy = labelRect.center.dy;
+        final baseX = labelRect.left - 8;
+        drawArrow(Offset(baseX, cy), Offset(baseX - 14, cy));
+        canvas.save();
+        canvas.translate(baseX - 24, cy + tp.width / 2);
+        canvas.rotate(-math.pi / 2);
+        tp.paint(canvas, Offset.zero);
+        canvas.restore();
+      case LabelRotation.deg270:
+        final cy = labelRect.center.dy;
+        final baseX = labelRect.right + 8;
+        drawArrow(Offset(baseX, cy), Offset(baseX + 14, cy));
+        canvas.save();
+        canvas.translate(baseX + 24, cy - tp.width / 2);
+        canvas.rotate(math.pi / 2);
+        tp.paint(canvas, Offset.zero);
+        canvas.restore();
+    }
   }
 
   void _paintElement(
@@ -960,7 +1045,10 @@ class LabelCanvasRenderBox extends RenderBox {
             TextAlignment.right => TextAlign.right,
           },
           maxLines: el.maxLines,
-        )..layout(maxWidth: math.max(10, rect.width));
+        )..layout(
+          minWidth: math.max(10, rect.width),
+          maxWidth: math.max(10, rect.width),
+        );
         textPainter.paint(canvas, rect.topLeft);
 
       case BarcodeElement():

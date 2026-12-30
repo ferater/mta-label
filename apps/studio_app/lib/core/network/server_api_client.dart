@@ -204,14 +204,17 @@ class PrintServerApiClient {
     String jobId, {
     String? runtimePrinterIdOverride,
     int? copies,
+    ReprintCounterMode counterMode = ReprintCounterMode.sameNumber,
   }) async {
+    final dto = ReprintJobRequest(
+      runtimePrinterIdOverride: runtimePrinterIdOverride,
+      copies: copies,
+      counterMode: counterMode,
+    );
     final res = await _http.post(
       _uri('/api/v1/print-jobs/$jobId/reprint'),
       headers: {'content-type': 'application/json'},
-      body: jsonEncode({
-        'runtimePrinterIdOverride': ?runtimePrinterIdOverride,
-        'copies': ?copies,
-      }),
+      body: jsonEncode(dto.toJson()),
     );
     return PrintJobRecord.fromJson(_decodeJson(res));
   }

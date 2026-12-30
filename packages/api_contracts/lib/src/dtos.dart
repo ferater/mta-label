@@ -12,6 +12,7 @@ class CreatePrintJobRequest {
     this.variantSnapshot,
     this.runtimePrinterIdOverride,
     this.protocolOverride,
+    this.printOrientationOverride,
     this.copies = 1,
     this.runtimeData = const {},
     this.counterScopes = const {},
@@ -31,6 +32,10 @@ class CreatePrintJobRequest {
   final ProductVariant? variantSnapshot;
   final String? runtimePrinterIdOverride;
   final String? protocolOverride;
+
+  /// Optional per-print orientation override (`0°`, `90°`, `180°`, `270°`);
+  /// falls back to `BaseTemplate.media.printOrientation` when null.
+  final LabelRotation? printOrientationOverride;
   final int copies;
   final Map<String, String> runtimeData;
   final Map<String, CounterScope> counterScopes;
@@ -52,6 +57,8 @@ class CreatePrintJobRequest {
     if (variantSnapshot != null) 'variantSnapshot': variantSnapshot!.toJson(),
     'runtimePrinterIdOverride': runtimePrinterIdOverride,
     'protocolOverride': protocolOverride,
+    if (printOrientationOverride != null)
+      'printOrientationOverride': printOrientationOverride!.degrees,
     'copies': copies,
     'runtimeData': runtimeData,
     'counterScopes': counterScopes.map((k, v) => MapEntry(k, v.name)),
@@ -84,6 +91,11 @@ class CreatePrintJobRequest {
           : null,
       runtimePrinterIdOverride: json['runtimePrinterIdOverride'] as String?,
       protocolOverride: json['protocolOverride'] as String?,
+      printOrientationOverride: json['printOrientationOverride'] is num
+          ? LabelRotation.fromDegrees(
+              (json['printOrientationOverride'] as num).toInt(),
+            )
+          : null,
       copies: (json['copies'] as num?)?.toInt() ?? 1,
       runtimeData: rawData.map((k, v) => MapEntry(k.toString(), v.toString())),
       counterScopes: rawScopes.map(
@@ -92,6 +104,52 @@ class CreatePrintJobRequest {
       counterStartOverrides: starts,
       persistCounterOverrides:
           (json['persistCounterOverrides'] as bool?) ?? true,
+    );
+  }
+}
+
+/// How serial counters should behave when reprinting a historical print job.
+enum ReprintCounterMode {
+  /// Reprints the exact same serial number(s) recorded on the original job
+  /// without advancing the persistent database counter.
+  sameNumber,
+
+  /// Allocates and persists the next sequential serial number(s) from the
+  /// active counter state.
+  nextNumber;
+
+  static ReprintCounterMode fromName(String? value) {
+    return ReprintCounterMode.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => ReprintCounterMode.sameNumber,
+    );
+  }
+}
+
+/// Request payload for `POST /api/v1/print-jobs/:id/reprint`.
+class ReprintJobRequest {
+  const ReprintJobRequest({
+    this.runtimePrinterIdOverride,
+    this.copies,
+    this.counterMode = ReprintCounterMode.sameNumber,
+  });
+
+  final String? runtimePrinterIdOverride;
+  final int? copies;
+  final ReprintCounterMode counterMode;
+
+  Map<String, Object?> toJson() => {
+    if (runtimePrinterIdOverride != null)
+      'runtimePrinterIdOverride': runtimePrinterIdOverride,
+    if (copies != null) 'copies': copies,
+    'counterMode': counterMode.name,
+  };
+
+  factory ReprintJobRequest.fromJson(Map<String, Object?> json) {
+    return ReprintJobRequest(
+      runtimePrinterIdOverride: json['runtimePrinterIdOverride'] as String?,
+      copies: (json['copies'] as num?)?.toInt(),
+      counterMode: ReprintCounterMode.fromName(json['counterMode'] as String?),
     );
   }
 }

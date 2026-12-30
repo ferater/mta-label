@@ -15,12 +15,14 @@ Future<void> main() async {
   final dbPath = env['DB_PATH'] ?? './data/mta_label.db';
   final webDir = env['WEB_DIR'] ?? './web_dist';
   final fontBytes = _loadDefaultUnicodeTtf(env['FONT_PATH']);
+  final boldFontBytes = _loadDefaultBoldUnicodeTtf(env['BOLD_FONT_PATH']);
 
   final db = MtaServerDatabase.openSqliteFile(dbPath);
   final app = MtaPrintServerApp.create(
     database: db,
     webDistDir: webDir,
     defaultUnicodeTtfBytes: fontBytes,
+    defaultBoldUnicodeTtfBytes: boldFontBytes,
   );
 
   final server = await shelf_io.serve(app.handler, host, port);
@@ -33,7 +35,8 @@ Future<void> main() async {
   stdout.writeln('Flutter Web   : $webDir');
   stdout.writeln('Compilers     : ${app.compilers.registeredIds.join(', ')}');
   stdout.writeln(
-    'Unicode TTF   : ${fontBytes != null ? 'loaded (${fontBytes.length} bytes)' : 'fallback mode'}',
+    'Unicode TTF   : ${fontBytes != null ? 'loaded (${fontBytes.length} bytes)' : 'fallback mode'}'
+    '${boldFontBytes != null ? ' + Bold (${boldFontBytes.length} bytes)' : ''}',
   );
 
   ProcessSignal.sigint.watch().listen((_) async {
@@ -49,7 +52,25 @@ Uint8List? _loadDefaultUnicodeTtf(String? explicitPath) {
     if (explicitPath != null && explicitPath.isNotEmpty) explicitPath,
     r'C:\Windows\Fonts\arial.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
     '/System/Library/Fonts/Supplemental/Arial.ttf',
+  ];
+  for (final path in candidates) {
+    final file = File(path);
+    if (file.existsSync()) {
+      return file.readAsBytesSync();
+    }
+  }
+  return null;
+}
+
+Uint8List? _loadDefaultBoldUnicodeTtf(String? explicitPath) {
+  final candidates = <String>[
+    if (explicitPath != null && explicitPath.isNotEmpty) explicitPath,
+    r'C:\Windows\Fonts\arialbd.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
   ];
   for (final path in candidates) {
     final file = File(path);

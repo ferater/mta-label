@@ -220,5 +220,66 @@ void main() {
       expect(countBlackOneIsBlack(bmp), greaterThan(300));
       expect(bmp.bytes.first & 0x80, equals(0));
     });
+
+    test('single-line tight box auto-fits instead of clipping 2nd word and renders bold TTF', () {
+      final regFile = File(r'C:\Windows\Fonts\arial.ttf');
+      final boldFile = File(r'C:\Windows\Fonts\arialbd.ttf');
+      if (!regFile.existsSync()) return;
+
+      final rasterizer = LibGfxTextRasterizer(
+        defaultFontBytes: regFile.readAsBytesSync(),
+        defaultBoldFontBytes:
+            boldFile.existsSync() ? boldFile.readAsBytesSync() : null,
+      );
+
+      // Exact regression from physical 80x80mm Pallet Label: 62x6mm = 496x48 dots at 16pt (45 dots)
+      final boldBmp = rasterizer.rasterizeText(
+        const TextRasterRequest(
+          text: 'ACIDIC HEMODIALYSIS',
+          widthDots: 496,
+          heightDots: 48,
+          fontSizeDots: 45,
+          bold: true,
+          rotationDegrees: 270,
+          polarity: MonochromeBitPolarity.oneIsBlack,
+        ),
+      );
+      final regBmp = rasterizer.rasterizeText(
+        const TextRasterRequest(
+          text: 'ACIDIC HEMODIALYSIS',
+          widthDots: 496,
+          heightDots: 48,
+          fontSizeDots: 45,
+          bold: false,
+          rotationDegrees: 270,
+          polarity: MonochromeBitPolarity.oneIsBlack,
+        ),
+      );
+
+      // At 270°, width (496) runs vertically along heightDots (496).
+      // Both top half (HEMODIALYSIS) and bottom half (ACIDIC) MUST have dark pixels!
+      expect(boldBmp.heightDots, equals(496));
+      final stride = boldBmp.bytesPerRow;
+      var topHalfInk = 0;
+      var bottomHalfInk = 0;
+      for (var y = 0; y < boldBmp.heightDots; y++) {
+        for (var b = 0; b < stride; b++) {
+          var v = boldBmp.bytes[y * stride + b];
+          var c = 0;
+          while (v > 0) {
+            c += v & 1;
+            v >>= 1;
+          }
+          if (y < boldBmp.heightDots ~/ 2) {
+            topHalfInk += c;
+          } else {
+            bottomHalfInk += c;
+          }
+        }
+      }
+      expect(topHalfInk, greaterThan(300));
+      expect(bottomHalfInk, greaterThan(300));
+      expect(topHalfInk + bottomHalfInk, greaterThan(countBlackOneIsBlack(regBmp)));
+    });
   });
 }

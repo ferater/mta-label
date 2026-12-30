@@ -47,6 +47,7 @@ class MtaPrintServerApp {
     required MtaServerDatabase database,
     String? webDistDir,
     Uint8List? defaultUnicodeTtfBytes,
+    Uint8List? defaultBoldUnicodeTtfBytes,
     AuthProvider authProvider = const NoOpAuthProvider(),
     List<PrinterCompiler>? extraCompilers,
     List<PrinterTransport>? extraTransports,
@@ -81,6 +82,7 @@ class MtaPrintServerApp {
     final eventHub = ServerEventHub();
     final textRasterizer = LibGfxTextRasterizer(
       defaultFontBytes: defaultUnicodeTtfBytes,
+      defaultBoldFontBytes: defaultBoldUnicodeTtfBytes,
     );
     const imageRasterizer = DartImageRasterizer();
 

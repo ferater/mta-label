@@ -1,6 +1,8 @@
 /// Physical label media and multi-up sheet geometry specification.
 library;
 
+import '../units/micrometer.dart';
+
 /// Thermal media detection sensor mode.
 enum MediaSensorType {
   gap,
@@ -21,6 +23,7 @@ class MediaSpec {
     required this.widthUm,
     required this.heightUm,
     this.sensorType = MediaSensorType.gap,
+    this.printOrientation = LabelRotation.deg0,
     this.gapUm = 3000,
     this.gapOffsetUm = 0,
     this.columns = 1,
@@ -44,6 +47,21 @@ class MediaSpec {
 
   /// Roll media sensor mode (`gap`, `blackMark`, `continuous`).
   final MediaSensorType sensorType;
+
+  /// Whole-label print orientation relative to the physical thermal roll feed
+  /// axis (`0°`, `90°`, `180°`, `270°` clockwise).
+  final LabelRotation printOrientation;
+
+  /// Whether [printOrientation] swaps design width and height on the physical roll.
+  bool get swapsPhysicalAxes =>
+      printOrientation == LabelRotation.deg90 ||
+      printOrientation == LabelRotation.deg270;
+
+  /// Physical roll width across the printhead in micrometers.
+  int get physicalWidthUm => swapsPhysicalAxes ? heightUm : widthUm;
+
+  /// Physical roll length along the feed direction in micrometers.
+  int get physicalHeightUm => swapsPhysicalAxes ? widthUm : heightUm;
 
   /// Gap or black-mark height in micrometers.
   final int gapUm;
@@ -83,6 +101,7 @@ class MediaSpec {
     int? widthUm,
     int? heightUm,
     MediaSensorType? sensorType,
+    LabelRotation? printOrientation,
     int? gapUm,
     int? gapOffsetUm,
     int? columns,
@@ -98,6 +117,7 @@ class MediaSpec {
       widthUm: widthUm ?? this.widthUm,
       heightUm: heightUm ?? this.heightUm,
       sensorType: sensorType ?? this.sensorType,
+      printOrientation: printOrientation ?? this.printOrientation,
       gapUm: gapUm ?? this.gapUm,
       gapOffsetUm: gapOffsetUm ?? this.gapOffsetUm,
       columns: columns ?? this.columns,
@@ -115,6 +135,7 @@ class MediaSpec {
     'widthUm': widthUm,
     'heightUm': heightUm,
     'sensorType': sensorType.name,
+    'printOrientation': printOrientation.degrees,
     'gapUm': gapUm,
     'gapOffsetUm': gapOffsetUm,
     'columns': columns,
@@ -133,6 +154,9 @@ class MediaSpec {
       heightUm: (json['heightUm'] as num).toInt(),
       sensorType: MediaSensorType.fromName(
         (json['sensorType'] as String?) ?? 'gap',
+      ),
+      printOrientation: LabelRotation.fromDegrees(
+        (json['printOrientation'] as num?)?.toInt() ?? 0,
       ),
       gapUm: (json['gapUm'] as num?)?.toInt() ?? 3000,
       gapOffsetUm: (json['gapOffsetUm'] as num?)?.toInt() ?? 0,
@@ -154,6 +178,7 @@ class MediaSpec {
           widthUm == other.widthUm &&
           heightUm == other.heightUm &&
           sensorType == other.sensorType &&
+          printOrientation == other.printOrientation &&
           gapUm == other.gapUm &&
           gapOffsetUm == other.gapOffsetUm &&
           columns == other.columns &&
@@ -170,6 +195,7 @@ class MediaSpec {
     widthUm,
     heightUm,
     sensorType,
+    printOrientation,
     gapUm,
     gapOffsetUm,
     columns,

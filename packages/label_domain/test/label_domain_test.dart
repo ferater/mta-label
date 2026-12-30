@@ -504,5 +504,28 @@ void main() {
       );
       expect(qrMod, equals(7));
     });
+
+    test('CounterConfig.parseFormattedValue and parseCounterStartValuesFromRange', () {
+      const cfg = CounterConfig(
+        startValue: 100,
+        step: 2,
+        padWidth: 4,
+        prefix: 'SN-',
+        suffix: 'A',
+      );
+      expect(cfg.formatValue(100), equals('SN-0100A'));
+      expect(cfg.parseFormattedValue('SN-0100A'), equals(100));
+      expect(cfg.parseFormattedValue('WRONG'), isNull);
+
+      expect(
+        parseCounterStartValuesFromRange(
+          'serial:SN-0100A..SN-0104A, sira:0009',
+          configs: const {'serial': cfg},
+        ),
+        equals(const {'serial': 100, 'sira': 9}),
+      );
+      expect(parseCounterStartValuesFromRange(null), isEmpty);
+      expect(parseCounterStartValuesFromRange(''), isEmpty);
+    });
   });
 }

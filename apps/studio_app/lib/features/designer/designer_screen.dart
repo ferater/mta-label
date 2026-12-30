@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/print_orientation_selector.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../print_center/print_prompt_panel.dart';
 import '../products/products_screen.dart';
@@ -105,7 +106,14 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.keyV) {
-        final cloned = clipboard.cloneWithNewId(ctrl.nextElementId('el'));
+        final existingNames = ref
+            .read(designerProvider)
+            .layersTopFirst
+            .map((l) => l.element.name);
+        final cloned = clipboard.cloneWithNewId(
+          ctrl.nextElementId('el'),
+          existingNames: existingNames,
+        );
         if (cloned != null) ctrl.addElement(cloned);
         return KeyEventResult.handled;
       }
@@ -236,6 +244,9 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
                               onPressed: () {
                                 final cloned = clipboard.cloneWithNewId(
                                   ctrl.nextElementId('el'),
+                                  existingNames: state.layersTopFirst.map(
+                                    (l) => l.element.name,
+                                  ),
                                 );
                                 if (cloned != null) ctrl.addElement(cloned);
                               },
@@ -787,6 +798,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
       position: position,
       items: [
         if (hitEl != null) ...[
+          const PopupMenuItem(value: 'rename', child: Text('Yeniden Adlandır')),
           const PopupMenuItem(value: 'copy', child: Text('Kopyala (Ctrl+C)')),
           const PopupMenuItem(
             value: 'duplicate',
@@ -839,10 +851,47 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
 
     if (action == null) return;
     switch (action) {
+      case 'rename':
+        if (hitEl != null && context.mounted) {
+          final nameCtrl = TextEditingController(text: hitEl.name);
+          final nextName = await showDialog<String>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Katmanı Yeniden Adlandır'),
+              content: TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Katman Adı',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onSubmitted: (v) => Navigator.pop(ctx, v),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('İptal'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, nameCtrl.text),
+                  child: const Text('Kaydet'),
+                ),
+              ],
+            ),
+          );
+          nameCtrl.dispose();
+          if (nextName != null && nextName.trim().isNotEmpty) {
+            ctrl.renameElement(hitEl.id, nextName.trim());
+          }
+        }
       case 'copy':
         if (hitEl != null) clipboard.copy(hitEl);
       case 'paste':
-        final cloned = clipboard.cloneWithNewId(ctrl.nextElementId('el'));
+        final cloned = clipboard.cloneWithNewId(
+          ctrl.nextElementId('el'),
+          existingNames: state.layersTopFirst.map((l) => l.element.name),
+        );
         if (cloned != null) ctrl.addElement(cloned);
       case 'duplicate':
         ctrl.duplicateSelected();
@@ -900,6 +949,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
     final counterKeys = varEngine.extractCounterKeys(
       latestState.effective.elements,
       printableOnly: true,
+      computedFields: latestState.baseTemplate.computedFields,
     );
     final scopes = {for (final k in counterKeys) k: result.counterScope};
 
@@ -913,6 +963,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
           counterStartOverrides: result.counterStartOverrides,
           persistCounterOverrides: result.persistCounterOverrides,
           useUnsavedSnapshots: true,
+          printOrientationOverride: result.printOrientationOverride,
         );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -1267,6 +1318,7 @@ class _QuickPrintResult {
     required this.runtimeData,
     required this.counterStartOverrides,
     required this.persistCounterOverrides,
+    this.printOrientationOverride,
   });
 
   final String printerId;
@@ -1275,6 +1327,7 @@ class _QuickPrintResult {
   final Map<String, String> runtimeData;
   final Map<String, int> counterStartOverrides;
   final bool persistCounterOverrides;
+  final LabelRotation? printOrientationOverride;
 }
 
 class _QuickPrintDialog extends StatefulWidget {
@@ -1296,6 +1349,7 @@ class _QuickPrintDialog extends StatefulWidget {
 
 class _QuickPrintDialogState extends State<_QuickPrintDialog> {
   late String? _selectedPrinterId;
+  late LabelRotation _printOrientation;
   int _copies = 1;
   CounterScope _counterScope = CounterScope.variant;
   Map<String, String> _runtimeData = const {};
@@ -1308,6 +1362,7 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
   void initState() {
     super.initState();
     _selectedPrinterId = widget.initialPrinterId;
+    _printOrientation = widget.state.baseTemplate.media.printOrientation;
   }
 
   @override
@@ -1398,6 +1453,14 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
                 ],
                 onChanged: (v) => setState(() => _copies = v),
               ),
+              const SizedBox(height: 12),
+              PrintOrientationSelector(
+                label: 'Yerleşim (Baskı Yönü)',
+                value: _printOrientation,
+                media: widget.state.baseTemplate.media,
+                compact: true,
+                onChanged: (rot) => setState(() => _printOrientation = rot),
+              ),
               if (hasCounters) ...[
                 const SizedBox(height: 12),
                 TouchSegmentedTabs<CounterScope>(
@@ -1471,6 +1534,7 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
                     runtimeData: _runtimeData,
                     counterStartOverrides: _counterStartOverrides,
                     persistCounterOverrides: _persistCounterOverrides,
+                    printOrientationOverride: _printOrientation,
                   ),
                 ),
           icon: const Icon(Icons.print, size: 18),

@@ -4,6 +4,7 @@ library;
 export 'src/binding/variable_engine.dart';
 export 'src/gs1/gs1_ai_validator.dart';
 export 'src/inheritance/template_inheritance_resolver.dart';
+export 'src/ir/label_orientation.dart';
 export 'src/ir/resolved_label.dart';
 export 'src/model/computed_field.dart';
 export 'src/model/label_element.dart';

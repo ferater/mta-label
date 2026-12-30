@@ -79,11 +79,14 @@ class PrintQueueService {
       previewCounters[key] = plan.formattedValues.first;
     }
 
-    final ir = _variables.buildResolvedLabel(
-      effective: resolved.effective,
-      runtimeData: request.runtimeData,
-      counterValues: previewCounters,
-      copies: request.copies < 1 ? 1 : request.copies,
+    final ir = orientResolvedLabel(
+      _variables.buildResolvedLabel(
+        effective: resolved.effective,
+        runtimeData: request.runtimeData,
+        counterValues: previewCounters,
+        copies: request.copies < 1 ? 1 : request.copies,
+      ),
+      overrideOrientation: request.printOrientationOverride,
     );
     final protocolId = request.protocolOverride ?? resolved.printer.protocolId;
     final compiler = _compilers.getRequired(protocolId);
@@ -140,6 +143,7 @@ class PrintQueueService {
         final counterKeys = _variables.extractCounterKeys(
           resolved.effective.elements,
           printableOnly: true,
+          computedFields: resolved.base.computedFields,
         );
 
         final payloadBuilder = BytesBuilder(copy: false);
@@ -147,10 +151,13 @@ class PrintQueueService {
         final counterPlans = <String, _PlannedCounterSequence>{};
 
         if (counterKeys.isEmpty) {
-          final ir = _variables.buildResolvedLabel(
-            effective: resolved.effective,
-            runtimeData: request.runtimeData,
-            copies: copies,
+          final ir = orientResolvedLabel(
+            _variables.buildResolvedLabel(
+              effective: resolved.effective,
+              runtimeData: request.runtimeData,
+              copies: copies,
+            ),
+            overrideOrientation: request.printOrientationOverride,
           );
           final compiled = await compiler.compile(
             ir,
@@ -180,11 +187,14 @@ class PrintQueueService {
               for (final e in counterPlans.entries)
                 e.key: e.value.formattedValues[i],
             };
-            final ir = _variables.buildResolvedLabel(
-              effective: resolved.effective,
-              runtimeData: request.runtimeData,
-              counterValues: rowCounters,
-              copies: 1,
+            final ir = orientResolvedLabel(
+              _variables.buildResolvedLabel(
+                effective: resolved.effective,
+                runtimeData: request.runtimeData,
+                counterValues: rowCounters,
+                copies: 1,
+              ),
+              overrideOrientation: request.printOrientationOverride,
             );
             final compiled = await compiler.compile(
               ir,
@@ -239,6 +249,52 @@ class PrintQueueService {
 
     _printerChains[resolved.printer.id] = next.catchError((_) {});
     return resultCompleter.future;
+  }
+
+  /// Reprints a historical print job either with its original serial number(s)
+  /// without advancing DB counters ([ReprintCounterMode.sameNumber]) or with
+  /// the next sequential counter value(s) ([ReprintCounterMode.nextNumber]).
+  Future<PrintJobRecord> reprint(
+    String jobId,
+    ReprintJobRequest request,
+  ) async {
+    final original = await _printJobs.findById(jobId);
+    if (original == null) {
+      throw StateError('Print job not found: $jobId');
+    }
+
+    final runtimePrinterOverride =
+        request.runtimePrinterIdOverride ?? original.printerId;
+    final copies = request.copies ?? original.copies;
+
+    Map<String, int> counterStartOverrides = const {};
+    var persistCounterOverrides = true;
+
+    if (request.counterMode == ReprintCounterMode.sameNumber &&
+        original.counterRangeUsed != null &&
+        original.counterRangeUsed!.isNotEmpty) {
+      final base = await _baseTemplates.findById(original.baseTemplateId);
+      final parsedStarts = parseCounterStartValuesFromRange(
+        original.counterRangeUsed,
+        configs: base?.counterDefaults ?? const {},
+      );
+      if (parsedStarts.isNotEmpty) {
+        counterStartOverrides = parsedStarts;
+        persistCounterOverrides = false;
+      }
+    }
+
+    return enqueueAndPrint(
+      CreatePrintJobRequest(
+        baseTemplateId: original.baseTemplateId,
+        variantId: original.variantId,
+        runtimePrinterIdOverride: runtimePrinterOverride,
+        copies: copies,
+        runtimeData: original.resolvedDataSnapshot,
+        counterStartOverrides: counterStartOverrides,
+        persistCounterOverrides: persistCounterOverrides,
+      ),
+    );
   }
 
   /// Queries bidirectional live status from a physical printer and broadcasts it.

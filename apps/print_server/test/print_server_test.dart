@@ -398,5 +398,58 @@ void main() {
     );
     expect(savedBaseRes.body, isNot(contains('UNSAVED_DRAFT_PREVIEW')));
     expect(savedBaseRes.body, contains('el-ser'));
+
+    // 6. Reprint with sameNumber -> reprints original SN-0100..SN-0102 WITHOUT advancing DB counter (currently 204)!
+    received.clear();
+    final originalJobId = ok1Json['id'] as String;
+    final reprintSameRes = await http.post(
+      Uri.parse('$baseUrl/api/v1/print-jobs/$originalJobId/reprint'),
+      body: jsonEncode(
+        const ReprintJobRequest(
+          counterMode: ReprintCounterMode.sameNumber,
+        ).toJson(),
+      ),
+    );
+    expect(reprintSameRes.statusCode, equals(201));
+    final reprintSameJson =
+        jsonDecode(reprintSameRes.body) as Map<String, dynamic>;
+    expect(reprintSameJson['status'], equals('completed'));
+    expect(
+      reprintSameJson['counterRangeUsed'],
+      equals('serial:SN-0100..SN-0102'),
+    );
+
+    // 7. Reprint with nextNumber -> allocates next sequential range (SN-0206..SN-0208) AND advances DB counter!
+    final reprintNextRes = await http.post(
+      Uri.parse('$baseUrl/api/v1/print-jobs/$originalJobId/reprint'),
+      body: jsonEncode(
+        const ReprintJobRequest(
+          counterMode: ReprintCounterMode.nextNumber,
+        ).toJson(),
+      ),
+    );
+    expect(reprintNextRes.statusCode, equals(201));
+    final reprintNextJson =
+        jsonDecode(reprintNextRes.body) as Map<String, dynamic>;
+    expect(reprintNextJson['status'], equals('completed'));
+    expect(
+      reprintNextJson['counterRangeUsed'],
+      equals('serial:SN-0206..SN-0208'),
+    );
+
+    // Subsequent normal print continues from 208 + 2 = 210!
+    final afterReprintNext = await http.post(
+      Uri.parse('$baseUrl/api/v1/print-jobs'),
+      body: jsonEncode(
+        const CreatePrintJobRequest(
+          baseTemplateId: 'base-cnt',
+          copies: 1,
+        ).toJson(),
+      ),
+    );
+    expect(
+      jsonDecode(afterReprintNext.body)['counterRangeUsed'],
+      equals('serial:SN-0210'),
+    );
   });
 }

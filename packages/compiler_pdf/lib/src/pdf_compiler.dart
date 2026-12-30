@@ -44,10 +44,13 @@ class PdfPrinterCompiler implements PrinterCompiler {
 
   @override
   Future<CompiledPrintPayload> compile(
-    ResolvedLabel label,
+    ResolvedLabel rawLabel,
     PrinterProfile printer, {
     CompileOptions options = const CompileOptions(),
   }) async {
+    final label = rawLabel.media.isMultiUpSheet
+        ? rawLabel
+        : orientResolvedLabel(rawLabel);
     final doc = pw.Document(title: label.templateName);
     final ttfFont = unicodeTtfBytes != null
         ? pw.Font.ttf(ByteData.sublistView(unicodeTtfBytes!))
