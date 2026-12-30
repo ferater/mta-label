@@ -119,6 +119,11 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
                 template.counterDefaults.map((k, v) => MapEntry(k, v.toJson())),
               ),
             ),
+            computedFieldsJson: Value(
+              jsonEncode(
+                template.computedFields.map((k, v) => MapEntry(k, v.toJson())),
+              ),
+            ),
             version: Value(template.version),
             createdAt: template.createdAt.toUtc(),
             updatedAt: template.updatedAt.toUtc(),
@@ -152,6 +157,15 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
             CounterConfig.fromJson((v as Map).cast<String, Object?>()),
           ),
         );
+    final computedFieldsRaw =
+        (jsonDecode(r.computedFieldsJson) as Map).map(
+          (k, v) => MapEntry(
+            k.toString(),
+            ComputedFieldDefinition.fromJson(
+              (v as Map).cast<String, Object?>(),
+            ),
+          ),
+        );
     return BaseTemplate(
       id: r.id,
       name: r.name,
@@ -167,6 +181,7 @@ class DriftBaseTemplateRepository implements BaseTemplateRepository {
       elementOrder: orderRaw,
       defaultFieldValues: defaultFieldsRaw,
       counterDefaults: counterDefaultsRaw,
+      computedFields: computedFieldsRaw,
       version: r.version,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,

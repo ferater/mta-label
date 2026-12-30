@@ -1,6 +1,7 @@
 /// Immutable BaseTemplate, ProductVariant, and resolved EffectiveTemplate models.
 library;
 
+import 'computed_field.dart';
 import 'label_element.dart';
 import 'media_spec.dart';
 import 'serial_counter.dart';
@@ -19,6 +20,7 @@ class BaseTemplate {
     this.defaultPrinterId,
     Map<String, String> defaultFieldValues = const {},
     Map<String, CounterConfig> counterDefaults = const {},
+    Map<String, ComputedFieldDefinition> computedFields = const {},
     this.version = 1,
   }) : elements = Map<String, LabelElement>.unmodifiable(elements),
        elementOrder = List<String>.unmodifiable(elementOrder),
@@ -27,6 +29,9 @@ class BaseTemplate {
        ),
        counterDefaults = Map<String, CounterConfig>.unmodifiable(
          counterDefaults,
+       ),
+       computedFields = Map<String, ComputedFieldDefinition>.unmodifiable(
+         computedFields,
        );
 
   final String id;
@@ -44,6 +49,9 @@ class BaseTemplate {
   /// Default counter formatting & start-value configs keyed by counter name
   /// (e.g. `'serial'` for `{{counter:serial}}`).
   final Map<String, CounterConfig> counterDefaults;
+
+  /// Named visual computed fields (e.g. `lot_no` derived from year/month/code/seq).
+  final Map<String, ComputedFieldDefinition> computedFields;
   final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -64,6 +72,7 @@ class BaseTemplate {
     List<String>? elementOrder,
     Map<String, String>? defaultFieldValues,
     Map<String, CounterConfig>? counterDefaults,
+    Map<String, ComputedFieldDefinition>? computedFields,
     int? version,
     DateTime? updatedAt,
   }) {
@@ -79,6 +88,7 @@ class BaseTemplate {
       elementOrder: elementOrder ?? this.elementOrder,
       defaultFieldValues: defaultFieldValues ?? this.defaultFieldValues,
       counterDefaults: counterDefaults ?? this.counterDefaults,
+      computedFields: computedFields ?? this.computedFields,
       version: version ?? this.version,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -95,6 +105,7 @@ class BaseTemplate {
     'elementOrder': elementOrder,
     'defaultFieldValues': defaultFieldValues,
     'counterDefaults': counterDefaults.map((k, v) => MapEntry(k, v.toJson())),
+    'computedFields': computedFields.map((k, v) => MapEntry(k, v.toJson())),
     'version': version,
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
@@ -112,6 +123,7 @@ class BaseTemplate {
     final rawOrder = (json['elementOrder'] as List?) ?? parsedElements.keys.toList();
     final rawDefaults = (json['defaultFieldValues'] as Map?) ?? const {};
     final rawCounters = (json['counterDefaults'] as Map?) ?? const {};
+    final rawComputed = (json['computedFields'] as Map?) ?? const {};
     return BaseTemplate(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -127,6 +139,14 @@ class BaseTemplate {
         (k, v) => MapEntry(
           k.toString(),
           CounterConfig.fromJson((v as Map).cast<String, Object?>()),
+        ),
+      ),
+      computedFields: rawComputed.map(
+        (k, v) => MapEntry(
+          k.toString(),
+          ComputedFieldDefinition.fromJson(
+            (v as Map).cast<String, Object?>(),
+          ),
         ),
       ),
       version: (json['version'] as num?)?.toInt() ?? 1,

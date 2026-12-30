@@ -21,7 +21,12 @@ List<String> extractTemplateVariableKeys(
   ProductVariant? variant,
 }) {
   final keys = <String>{
-    ..._varEngine.extractFieldKeys(base.elements.values),
+    ..._varEngine.extractFieldKeys(
+      base.elements.values,
+      computedFields: base.computedFields,
+    ),
+    for (final cf in base.computedFields.values) ...cf.referencedVariableKeys,
+    ...base.computedFields.keys,
     ...base.defaultFieldValues.keys,
     ...?variant?.fieldValues.keys,
   };
@@ -35,7 +40,13 @@ String variableDisplayLabel(String key) => switch (key) {
   'sku' => 'Ürün Kodu / SKU ({{sku}})',
   'gtin' => 'GTIN / Barkod ({{gtin}})',
   'lot' => 'Parti / Lot ({{lot}})',
+  'lot_no' => 'Lot No ({{lot_no}})',
   'skt' => 'Son Kullanma Tarihi ({{skt}})',
+  'raf_omru' => 'Raf Ömrü ({{raf_omru}})',
+  'uretim_yili' => 'Üretim Yılı ({{uretim_yili}})',
+  'uretim_ayi' => 'Üretim Ayı ({{uretim_ayi}})',
+  'urun_kodu' => 'Ürün Kodu ({{urun_kodu}})',
+  'sira_no' => 'Sıra No ({{sira_no}})',
   'weight' || 'agirlik' => 'Ağırlık ({{$key}})',
   _ => '{{$key}}',
 };
@@ -322,13 +333,27 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
                     child: TextField(
                       controller: _fieldControllers[key],
                       enabled: !_isSaving,
+                      onChanged: _selectedBase.computedFields.isNotEmpty
+                          ? (_) => setState(() {})
+                          : null,
                       decoration: InputDecoration(
-                        labelText: variableDisplayLabel(key),
-                        hintText:
-                            (_selectedBase.defaultFieldValues[key] ?? '')
-                                .isNotEmpty
-                            ? 'Base varsayılan: ${_selectedBase.defaultFieldValues[key]}'
-                            : null,
+                        labelText: _selectedBase.computedFields.containsKey(key)
+                            ? '${variableDisplayLabel(key)} (Otomatik)'
+                            : variableDisplayLabel(key),
+                        hintText: _selectedBase.computedFields.containsKey(key)
+                            ? 'Otomatik: ${_varEngine.evaluateComputedField(_selectedBase.computedFields[key]!, fields: {
+                                ..._selectedBase.defaultFieldValues,
+                                for (final e in _fieldControllers.entries)
+                                  if (e.value.text.trim().isNotEmpty)
+                                    e.key: e.value.text.trim(),
+                              }, counterValues: {
+                                for (final c in _selectedBase.counterDefaults.entries)
+                                  c.key: c.value.formatValue(c.value.startValue),
+                              })}'
+                            : ((_selectedBase.defaultFieldValues[key] ?? '')
+                                      .isNotEmpty
+                                  ? 'Base varsayılan: ${_selectedBase.defaultFieldValues[key]}'
+                                  : null),
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),

@@ -9,9 +9,12 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 import 'canvas_geometry.dart';
+import 'computed_fields_section.dart';
 import 'counter_inspector_section.dart';
 import 'designer_controller.dart';
+import 'designer_palette_layers_pane.dart';
 import 'table_inspector_section.dart';
+import 'token_insert_helper.dart';
 
 class DesignerInspectorPane extends StatelessWidget {
   const DesignerInspectorPane({
@@ -310,6 +313,19 @@ class DesignerInspectorPane extends StatelessWidget {
         coalesceKey: 'el:${el.id}:text',
       ),
     ),
+    const SizedBox(height: 8),
+    TokenInsertBar(
+      state: state,
+      ctrl: ctrl,
+      onInsertToken: (token) {
+        final next = el.text.isEmpty ? token : '${el.text}$token';
+        ctrl.updateElementProperties(
+          el.id,
+          {ElementPropertyKeys.text: next},
+          description: 'Metne alan ekle',
+        );
+      },
+    ),
     const SizedBox(height: 12),
     TouchFontSizeField(
       fieldKey: ValueKey('fs_${el.id}'),
@@ -423,6 +439,19 @@ class DesignerInspectorPane extends StatelessWidget {
         description: 'Barkod verisini düzenle',
         coalesceKey: 'el:${el.id}:bdata',
       ),
+    ),
+    const SizedBox(height: 8),
+    TokenInsertBar(
+      state: state,
+      ctrl: ctrl,
+      onInsertToken: (token) {
+        final next = el.data.isEmpty ? token : '${el.data}$token';
+        ctrl.updateElementProperties(
+          el.id,
+          {ElementPropertyKeys.data: next},
+          description: 'Barkoda alan ekle',
+        );
+      },
     ),
     const SizedBox(height: 10),
     if (el.symbology.is2D)
@@ -742,6 +771,7 @@ class _MediaInspector extends StatelessWidget {
         ),
         const Divider(height: 28),
         _AllTemplateVariablesSection(state: state, ctrl: ctrl),
+        ComputedFieldsInspectorSection(state: state, ctrl: ctrl),
         AllTemplateCountersSection(state: state, ctrl: ctrl),
       ],
     );
@@ -764,7 +794,13 @@ class _ElementVariableDefaultsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = _varEngine.extractFieldKeys([element]).toList()..sort();
+    final keys = _varEngine
+        .extractFieldKeys(
+          [element],
+          computedFields: state.baseTemplate.computedFields,
+        )
+        .toList()
+      ..sort();
     if (keys.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -844,6 +880,7 @@ class _AllTemplateVariablesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final discovered = _varEngine.extractFieldKeys(
       state.baseTemplate.elements.values,
+      computedFields: state.baseTemplate.computedFields,
     );
     final allKeys = <String>{
       ...discovered,
@@ -883,19 +920,74 @@ class _AllTemplateVariablesSection extends StatelessWidget {
           for (final key in allKeys)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: LiveTextField(
-                fieldKey: ValueKey(
-                  'all_vdef_${state.baseTemplate.id}_$key',
-                ),
-                initialValue:
-                    state.baseTemplate.defaultFieldValues[key] ?? '',
-                decoration: InputDecoration(
-                  labelText: '${variableDisplayLabel(key)} (Öntanımlı)',
-                  hintText: 'Varsayılan değer girin',
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (val) => ctrl.updateDefaultFieldValue(key, val),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Draggable<CanvasDropPayload>(
+                    data: FieldTokenDropPayload(
+                      name: key,
+                      textTemplate: '{{$key}}',
+                    ),
+                    dragAnchorStrategy: pointerDragAnchorStrategy,
+                    feedback: Material(
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(8),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.94),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.data_object,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '{{$key}}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    child: const Tooltip(
+                      message: 'Değişkeni tuvale sürükleyip bırakın',
+                      child: Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 18,
+                          color: Color(0xFF38BDF8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: LiveTextField(
+                      fieldKey: ValueKey(
+                        'all_vdef_${state.baseTemplate.id}_$key',
+                      ),
+                      initialValue:
+                          state.baseTemplate.defaultFieldValues[key] ?? '',
+                      decoration: InputDecoration(
+                        labelText: '${variableDisplayLabel(key)} (Öntanımlı)',
+                        hintText: 'Varsayılan değer girin',
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (val) => ctrl.updateDefaultFieldValue(key, val),
+                    ),
+                  ),
+                ],
               ),
             ),
       ],
@@ -924,6 +1016,15 @@ class _ProductDataInspector extends StatelessWidget {
     final variant = state.activeVariant!;
     final base = state.baseTemplate;
     final keys = extractTemplateVariableKeys(base, variant: variant);
+    const varEngine = VariableEngine();
+    final previewFields = <String, String>{
+      ...base.defaultFieldValues,
+      ...variant.fieldValues,
+    };
+    final previewCounters = <String, String>{
+      for (final e in base.counterDefaults.entries)
+        e.key: e.value.formatValue(e.value.startValue),
+    };
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -1080,10 +1181,14 @@ class _ProductDataInspector extends StatelessWidget {
                 fieldKey: ValueKey('vfield_${variant.id}_$key'),
                 initialValue: variant.fieldValues[key] ?? '',
                 decoration: InputDecoration(
-                  labelText: variableDisplayLabel(key),
-                  hintText: (base.defaultFieldValues[key] ?? '').isNotEmpty
-                      ? 'Base varsayılan: ${base.defaultFieldValues[key]}'
-                      : 'Bu etikete özel değer girin',
+                  labelText: base.computedFields.containsKey(key)
+                      ? '${variableDisplayLabel(key)} (Otomatik)'
+                      : variableDisplayLabel(key),
+                  hintText: base.computedFields.containsKey(key)
+                      ? 'Otomatik: ${varEngine.evaluateComputedField(base.computedFields[key]!, fields: previewFields, counterValues: previewCounters)}'
+                      : ((base.defaultFieldValues[key] ?? '').isNotEmpty
+                            ? 'Base varsayılan: ${base.defaultFieldValues[key]}'
+                            : 'Bu etikete özel değer girin'),
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),

@@ -99,25 +99,54 @@ class PrintPromptPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final promptFields = _varEngine.extractPromptFieldKeys(effective.elements)
-      ..toList();
+    final base = effective.baseTemplate;
+    final variant = effective.variant;
+    final computedFields = base.computedFields;
+
+    final promptFields = _varEngine.extractPromptFieldKeys(
+      effective.elements,
+      computedFields: computedFields,
+    );
     final sortedFields = promptFields.toList()..sort();
 
     final allCounterKeys = _varEngine
-        .extractCounterKeys(effective.elements, printableOnly: true)
+        .extractCounterKeys(
+          effective.elements,
+          printableOnly: true,
+          computedFields: computedFields,
+        )
         .toList()
       ..sort();
     final promptCounterKeys = _varEngine.extractPromptCounterKeys(
       effective.elements,
+      computedFields: computedFields,
     );
 
     if (sortedFields.isEmpty && allCounterKeys.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final base = effective.baseTemplate;
-    final variant = effective.variant;
     final safeCopies = copies < 1 ? 1 : copies;
+    final liveMergedFields = <String, String>{
+      ...base.defaultFieldValues,
+      ...?variant?.fieldValues,
+      ...fieldOverrides,
+    };
+    final liveCounters = <String, String>{
+      for (final key in allCounterKeys)
+        key: () {
+          final status = resolveCounterStatus(
+            key: key,
+            scope: counterScope,
+            base: base,
+            variant: variant,
+            serverCounters: serverCounters,
+            isPrompted: promptCounterKeys.contains(key),
+          );
+          final start = counterStartOverrides[key] ?? status.nextValue;
+          return status.config.formatValue(start);
+        }(),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,7 +171,12 @@ class PrintPromptPanel extends StatelessWidget {
               fieldKey: ValueKey(
                 'pf_${base.id}_${variant?.id ?? 'base'}_$key',
               ),
-              label: variableDisplayLabel(key),
+              label: computedFields.containsKey(key)
+                  ? '${variableDisplayLabel(key)} (Otomatik — İsteğe Bağlı Geçersiz Kıl)'
+                  : variableDisplayLabel(key),
+              hintText: computedFields.containsKey(key)
+                  ? 'Otomatik hesaplanan: ${_varEngine.evaluateComputedField(computedFields[key]!, fields: liveMergedFields, counterValues: liveCounters)}'
+                  : null,
               initialValue:
                   fieldOverrides[key] ??
                   variant?.fieldValues[key] ??
@@ -246,12 +280,14 @@ class _PromptTextInput extends StatefulWidget {
     required this.label,
     required this.initialValue,
     required this.onChanged,
+    this.hintText,
   });
 
   final Key fieldKey;
   final String label;
   final String initialValue;
   final ValueChanged<String> onChanged;
+  final String? hintText;
 
   @override
   State<_PromptTextInput> createState() => _PromptTextInputState();
@@ -286,6 +322,7 @@ class _PromptTextInputState extends State<_PromptTextInput> {
       controller: _ctrl,
       decoration: InputDecoration(
         labelText: widget.label,
+        hintText: widget.hintText,
         isDense: true,
         border: const OutlineInputBorder(),
       ),

@@ -42,6 +42,8 @@ class BaseTemplatesTable extends Table {
       text().withDefault(const Constant('{}'))();
   TextColumn get counterDefaultsJson =>
       text().withDefault(const Constant('{}'))();
+  TextColumn get computedFieldsJson =>
+      text().withDefault(const Constant('{}'))();
   IntColumn get version => integer().withDefault(const Constant(1))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

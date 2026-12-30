@@ -500,10 +500,10 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
                         });
                       }
 
-                      return DragTarget<PaletteItemKind>(
+                      return DragTarget<CanvasDropPayload>(
                         onWillAcceptWithDetails: (_) => true,
                         onAcceptWithDetails: (details) =>
-                            _handlePaletteDrop(details, state),
+                            _handleCanvasDrop(details, state),
                         builder: (ctx, candidateData, _) {
                           final isHoveringDrop = candidateData.isNotEmpty;
                           return Container(
@@ -615,30 +615,93 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
     );
   }
 
-  Future<void> _handlePaletteDrop(
-    DragTargetDetails<PaletteItemKind> details,
+  Future<void> _handleCanvasDrop(
+    DragTargetDetails<CanvasDropPayload> details,
     DesignerState state,
   ) async {
     final renderBox =
         _canvasKey.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null) {
-      await _addPaletteItem(details.data);
-      return;
+    Offset? umPoint;
+    if (renderBox != null) {
+      final localPx = renderBox.globalToLocal(details.offset);
+      umPoint = canvasLocalPxToLabelUm(
+        localPx: localPx,
+        canvasSize: renderBox.size,
+        media: state.baseTemplate.media,
+        zoom: state.zoom,
+        panOffset: state.panOffset,
+      );
     }
-    final localPx = renderBox.globalToLocal(details.offset);
-    final umPoint = canvasLocalPxToLabelUm(
-      localPx: localPx,
-      canvasSize: renderBox.size,
-      media: state.baseTemplate.media,
-      zoom: state.zoom,
-      panOffset: state.panOffset,
-    );
-    final kind = details.data;
-    final rawX = umPoint.dx.round() - (kind.defaultWidthUm ~/ 2);
-    final rawY = umPoint.dy.round() - (kind.defaultHeightUm ~/ 2);
-    final snappedX = snapToGrid(rawX, state.snapGridUm);
-    final snappedY = snapToGrid(rawY, state.snapGridUm);
-    await _addPaletteItem(kind, xUm: snappedX, yUm: snappedY);
+
+    final ctrl = ref.read(designerProvider.notifier);
+    switch (details.data) {
+      case PaletteDropPayload(:final kind):
+        if (umPoint == null) {
+          await _addPaletteItem(kind);
+          return;
+        }
+        final rawX = umPoint.dx.round() - (kind.defaultWidthUm ~/ 2);
+        final rawY = umPoint.dy.round() - (kind.defaultHeightUm ~/ 2);
+        await _addPaletteItem(
+          kind,
+          xUm: snapToGrid(rawX, state.snapGridUm),
+          yUm: snapToGrid(rawY, state.snapGridUm),
+        );
+      case LayerMoveDropPayload(:final elementId):
+        final layer = state.layersTopFirst
+            .where((l) => l.element.id == elementId)
+            .firstOrNull;
+        if (layer == null || umPoint == null) return;
+        final rawX = umPoint.dx.round() - (layer.element.widthUm ~/ 2);
+        final rawY = umPoint.dy.round() - (layer.element.heightUm ~/ 2);
+        ctrl.moveLayerToCanvasPoint(
+          elementId,
+          xUm: snapToGrid(rawX, state.snapGridUm),
+          yUm: snapToGrid(rawY, state.snapGridUm),
+        );
+      case FieldTokenDropPayload(
+        :final name,
+        :final textTemplate,
+        :final widthUm,
+        :final heightUm,
+      ):
+        final int xUm;
+        final int yUm;
+        if (umPoint != null) {
+          final maxX = state.baseTemplate.media.widthUm - widthUm;
+          final maxY = state.baseTemplate.media.heightUm - heightUm;
+          final rawX = umPoint.dx.round() - (widthUm ~/ 2);
+          final rawY = umPoint.dy.round() - (heightUm ~/ 2);
+          xUm = maxX > 0
+              ? snapToGrid(rawX, state.snapGridUm).clamp(0, maxX).toInt()
+              : 0;
+          yUm = maxY > 0
+              ? snapToGrid(rawY, state.snapGridUm).clamp(0, maxY).toInt()
+              : 0;
+        } else {
+          final spot = findEmptyPlacement(
+            media: state.baseTemplate.media,
+            existingElements: state.effective.elements,
+            itemWidthUm: widthUm,
+            itemHeightUm: heightUm,
+            snapGridUm: state.snapGridUm,
+          );
+          xUm = spot.xUm;
+          yUm = spot.yUm;
+        }
+        ctrl.addElement(
+          TextElement(
+            id: ctrl.nextElementId('fld'),
+            name: name,
+            xUm: xUm,
+            yUm: yUm,
+            widthUm: widthUm,
+            heightUm: heightUm,
+            text: textTemplate,
+            fontSizePt: 11,
+          ),
+        );
+    }
   }
 
   Future<void> _addPaletteItem(
@@ -1251,10 +1314,17 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
   Widget build(BuildContext context) {
     final effective = widget.state.effective;
     final hasCounters = _varEngine
-        .extractCounterKeys(effective.elements, printableOnly: true)
+        .extractCounterKeys(
+          effective.elements,
+          printableOnly: true,
+          computedFields: effective.baseTemplate.computedFields,
+        )
         .isNotEmpty;
     final hasPromptFields = _varEngine
-        .extractPromptFieldKeys(effective.elements)
+        .extractPromptFieldKeys(
+          effective.elements,
+          computedFields: effective.baseTemplate.computedFields,
+        )
         .isNotEmpty;
     final copies = _copies;
 

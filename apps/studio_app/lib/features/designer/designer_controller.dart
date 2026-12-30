@@ -464,6 +464,198 @@ class DesignerController extends StateNotifier<DesignerState> {
     );
   }
 
+  /// Creates or updates a named visual [ComputedFieldDefinition] on the active
+  /// [BaseTemplate] (and optionally seeds sample default values for any brand-new
+  /// source variables so the live canvas preview displays realistic output).
+  void upsertComputedField(
+    ComputedFieldDefinition field, {
+    String? previousKey,
+    Map<String, String> seedDefaults = const {},
+    bool autoAddLayer = false,
+  }) {
+    final trimmedKey = field.key.trim();
+    if (trimmedKey.isEmpty) return;
+
+    final prev = _Snapshot(state.baseTemplate, state.activeVariant);
+    final now = DateTime.now().toUtc();
+    final nextComputed = Map<String, ComputedFieldDefinition>.from(
+      state.baseTemplate.computedFields,
+    );
+    if (previousKey != null && previousKey != trimmedKey) {
+      nextComputed.remove(previousKey);
+    }
+    final normalizedField = field.copyWith(key: trimmedKey);
+    nextComputed[trimmedKey] = normalizedField;
+
+    final nextDefaults = Map<String, String>.from(
+      state.baseTemplate.defaultFieldValues,
+    );
+    for (final entry in seedDefaults.entries) {
+      if ((nextDefaults[entry.key] ?? '').isEmpty && entry.value.isNotEmpty) {
+        nextDefaults[entry.key] = entry.value;
+      }
+    }
+
+    var nextBase = state.baseTemplate.copyWith(
+      computedFields: nextComputed,
+      defaultFieldValues: nextDefaults,
+      updatedAt: now,
+    );
+    var nextVariant = state.activeVariant;
+    String? createdLayerId;
+
+    if (autoAddLayer) {
+      final newEl = _buildComputedTextElement(normalizedField);
+      createdLayerId = newEl.id;
+      if (nextVariant == null) {
+        final nextElements = Map<String, LabelElement>.from(nextBase.elements)
+          ..[newEl.id] = newEl;
+        final nextOrder = [...nextBase.elementOrder, newEl.id];
+        nextBase = nextBase.copyWith(
+          elements: nextElements,
+          elementOrder: nextOrder,
+        );
+      } else {
+        final nextAdded = Map<String, LabelElement>.from(
+          nextVariant.addedElements,
+        )..[newEl.id] = newEl;
+        nextVariant = nextVariant.copyWith(
+          addedElements: nextAdded,
+          updatedAt: now,
+        );
+      }
+    }
+
+    _commit(
+      'Hesaplanan alan: $trimmedKey',
+      prev,
+      _Snapshot(nextBase, nextVariant),
+    );
+    if (createdLayerId != null) {
+      selectElement(createdLayerId);
+    }
+  }
+
+  /// Places an existing [ComputedFieldDefinition] onto the canvas as a new
+  /// `TextElement` layer in the first available empty area and selects it.
+  void addComputedFieldToCanvas(ComputedFieldDefinition field) {
+    final el = _buildComputedTextElement(field);
+    addElement(el);
+  }
+
+  /// Moves an existing layer [elementId] to `(xUm, yUm)` when dropped from the
+  /// Layers list onto the canvas (automatically unhiding it if hidden).
+  void moveLayerToCanvasPoint(
+    String elementId, {
+    required int xUm,
+    required int yUm,
+  }) {
+    final layer = state.layersTopFirst
+        .where((l) => l.element.id == elementId)
+        .firstOrNull;
+    if (layer == null) return;
+    final el = layer.element;
+    if (el.locked) return;
+
+    final maxX = state.baseTemplate.media.widthUm - el.widthUm;
+    final maxY = state.baseTemplate.media.heightUm - el.heightUm;
+    final clampedX = maxX > 0 ? xUm.clamp(0, maxX).toInt() : 0;
+    final clampedY = maxY > 0 ? yUm.clamp(0, maxY).toInt() : 0;
+
+    final prev = _Snapshot(state.baseTemplate, state.activeVariant);
+    final now = DateTime.now().toUtc();
+
+    if (state.activeVariant == null) {
+      final current = state.baseTemplate.elements[elementId];
+      if (current == null) return;
+      final updated = current.applyPropertyOverrides({
+        ElementPropertyKeys.xUm: clampedX,
+        ElementPropertyKeys.yUm: clampedY,
+        ElementPropertyKeys.visible: true,
+      });
+      final nextElements = Map<String, LabelElement>.from(
+        state.baseTemplate.elements,
+      )..[elementId] = updated;
+      _commit(
+        'Katmanı tuvale yerleştir: ${el.name}',
+        prev,
+        _Snapshot(
+          state.baseTemplate.copyWith(elements: nextElements, updatedAt: now),
+          null,
+        ),
+      );
+    } else {
+      var nextVar = state.activeVariant!;
+      if (nextVar.hiddenElementIds.contains(elementId)) {
+        final nextHidden = Set<String>.from(nextVar.hiddenElementIds)
+          ..remove(elementId);
+        nextVar = nextVar.copyWith(hiddenElementIds: nextHidden, updatedAt: now);
+      }
+      nextVar = _resolver.setElementPropertyOverride(
+        base: state.baseTemplate,
+        variant: nextVar,
+        elementId: elementId,
+        propertyKey: ElementPropertyKeys.xUm,
+        newValue: clampedX,
+        now: now,
+      );
+      nextVar = _resolver.setElementPropertyOverride(
+        base: state.baseTemplate,
+        variant: nextVar,
+        elementId: elementId,
+        propertyKey: ElementPropertyKeys.yUm,
+        newValue: clampedY,
+        now: now,
+      );
+      _commit(
+        'Katmanı tuvale yerleştir: ${el.name}',
+        prev,
+        _Snapshot(state.baseTemplate, nextVar),
+      );
+    }
+    selectElement(elementId);
+  }
+
+  TextElement _buildComputedTextElement(ComputedFieldDefinition field) {
+    const itemW = 40000;
+    const itemH = 8000;
+    final pos = findEmptyPlacement(
+      media: state.baseTemplate.media,
+      existingElements: state.effective.elements,
+      itemWidthUm: itemW,
+      itemHeightUm: itemH,
+      snapGridUm: state.snapGridUm,
+    );
+    return TextElement(
+      id: nextElementId('cf'),
+      name: field.label.trim().isNotEmpty ? field.label.trim() : field.key,
+      xUm: pos.xUm,
+      yUm: pos.yUm,
+      widthUm: itemW,
+      heightUm: itemH,
+      text: '{{${field.key}}}',
+      fontSizePt: 11,
+    );
+  }
+
+  /// Removes a [ComputedFieldDefinition] from the active [BaseTemplate].
+  void removeComputedField(String key) {
+    if (!state.baseTemplate.computedFields.containsKey(key)) return;
+    final prev = _Snapshot(state.baseTemplate, state.activeVariant);
+    final nextComputed = Map<String, ComputedFieldDefinition>.from(
+      state.baseTemplate.computedFields,
+    )..remove(key);
+    final nextBase = state.baseTemplate.copyWith(
+      computedFields: nextComputed,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    _commit(
+      'Hesaplanan alanı sil: $key',
+      prev,
+      _Snapshot(nextBase, state.activeVariant),
+    );
+  }
+
   /// Sets or clears a default variable value on the active [BaseTemplate].
   /// Used whenever a variant or runtime print request omits [key].
   void updateDefaultFieldValue(String key, String value) {

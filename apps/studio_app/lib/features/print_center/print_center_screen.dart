@@ -55,9 +55,18 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
     const varEngine = VariableEngine();
     final effective = resolver.resolve(base, variant);
     final hasPromptOrCounters =
-        varEngine.extractPromptFieldKeys(effective.elements).isNotEmpty ||
         varEngine
-            .extractCounterKeys(effective.elements, printableOnly: true)
+            .extractPromptFieldKeys(
+              effective.elements,
+              computedFields: base.computedFields,
+            )
+            .isNotEmpty ||
+        varEngine
+            .extractCounterKeys(
+              effective.elements,
+              printableOnly: true,
+              computedFields: base.computedFields,
+            )
             .isNotEmpty;
     final copies = _copies;
     final resolvedPrinterId = resolver.resolveTargetPrinterId(
@@ -359,6 +368,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
       final counterKeys = varEngine.extractCounterKeys(
         effective.elements,
         printableOnly: true,
+        computedFields: base.computedFields,
       );
       final scopes = {for (final k in counterKeys) k: _counterScope};
       final copies = _copies;

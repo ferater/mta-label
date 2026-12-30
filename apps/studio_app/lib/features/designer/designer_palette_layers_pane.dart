@@ -11,6 +11,40 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 
 import 'designer_controller.dart';
 
+/// Unified drag-and-drop payload accepted by the 2D label canvas [DragTarget].
+sealed class CanvasDropPayload {
+  const CanvasDropPayload();
+}
+
+/// Drops a brand-new element from the left palette (`ÖGE EKLE`) at cursor.
+final class PaletteDropPayload extends CanvasDropPayload {
+  const PaletteDropPayload(this.kind);
+  final PaletteItemKind kind;
+}
+
+/// Drags an existing layer from `KATMANLAR` directly onto the canvas to
+/// reposition (and unhide if hidden) at the drop coordinate.
+final class LayerMoveDropPayload extends CanvasDropPayload {
+  const LayerMoveDropPayload(this.elementId);
+  final String elementId;
+}
+
+/// Drops a right-side Computed Field, Counter, or Variable onto the canvas as
+/// a new `TextElement` bound to [textTemplate] right at the drop coordinate.
+final class FieldTokenDropPayload extends CanvasDropPayload {
+  const FieldTokenDropPayload({
+    required this.name,
+    required this.textTemplate,
+    this.widthUm = 40000,
+    this.heightUm = 8000,
+  });
+
+  final String name;
+  final String textTemplate;
+  final int widthUm;
+  final int heightUm;
+}
+
 /// Draggable and clickable element kinds in the left Designer palette.
 enum PaletteItemKind {
   text('Metin', Icons.title, 40000, 8000),
@@ -205,11 +239,14 @@ class DesignerPaletteLayersPane extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
-              Text(
-                'Sürükle sırala',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 10,
-                  color: Theme.of(context).hintColor,
+              Flexible(
+                child: Text(
+                  'Sürükle / Sırala',
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 10,
+                    color: Theme.of(context).hintColor,
+                  ),
                 ),
               ),
             ],
@@ -281,20 +318,92 @@ class DesignerPaletteLayersPane extends StatelessWidget {
                     ),
                   ),
                 ),
-              Icon(
-                _iconFor(el),
-                size: 16,
-                color: isVisible ? null : Theme.of(context).hintColor,
-              ),
-              const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  el.name,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isVisible ? null : Theme.of(context).hintColor,
-                    decoration: isVisible ? null : TextDecoration.lineThrough,
+                child: Draggable<CanvasDropPayload>(
+                  data: LayerMoveDropPayload(el.id),
+                  dragAnchorStrategy: pointerDragAnchorStrategy,
+                  feedback: Material(
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xFF0EA5E9).withValues(alpha: 0.92),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_iconFor(el), size: 15, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(
+                            el.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  childWhenDragging: Opacity(
+                    opacity: 0.4,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _iconFor(el),
+                          size: 16,
+                          color: isVisible ? null : Theme.of(context).hintColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            el.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isVisible
+                                  ? null
+                                  : Theme.of(context).hintColor,
+                              decoration: isVisible
+                                  ? null
+                                  : TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: Tooltip(
+                    message: 'Tuvale sürükleyerek konumlandırın',
+                    waitDuration: const Duration(milliseconds: 600),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _iconFor(el),
+                          size: 16,
+                          color: isVisible ? null : Theme.of(context).hintColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            el.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isVisible
+                                  ? null
+                                  : Theme.of(context).hintColor,
+                              decoration: isVisible
+                                  ? null
+                                  : TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -464,8 +573,8 @@ class _DraggablePaletteChip extends StatelessWidget {
       onPressed: onTap,
     );
 
-    return Draggable<PaletteItemKind>(
-      data: kind,
+    return Draggable<CanvasDropPayload>(
+      data: PaletteDropPayload(kind),
       dragAnchorStrategy: pointerDragAnchorStrategy,
       feedback: Material(
         elevation: 6,

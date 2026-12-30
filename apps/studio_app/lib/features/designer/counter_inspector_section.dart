@@ -7,6 +7,7 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../core/widgets/touch_inputs.dart';
 import 'designer_controller.dart';
+import 'designer_palette_layers_pane.dart';
 
 /// Displays the `Yazdırma Ekranında İste` segmented tab toggle (ONLY for
 /// elements containing `{{variable}}` or `{{counter:...}}`) and counter default
@@ -27,8 +28,14 @@ class ElementPromptAndCountersSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fieldKeys = _varEngine.extractFieldKeys([element]).toList()..sort();
-    final counterKeys = _varEngine.extractCounterKeys([element]).toList()
+    final computedFields = state.baseTemplate.computedFields;
+    final fieldKeys = _varEngine
+        .extractFieldKeys([element], computedFields: computedFields)
+        .toList()
+      ..sort();
+    final counterKeys = _varEngine
+        .extractCounterKeys([element], computedFields: computedFields)
+        .toList()
       ..sort();
     final hasPromptable = fieldKeys.isNotEmpty || counterKeys.isNotEmpty;
 
@@ -106,6 +113,7 @@ class AllTemplateCountersSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final discovered = _varEngine.extractCounterKeys(
       state.baseTemplate.elements.values,
+      computedFields: state.baseTemplate.computedFields,
     );
     final allKeys = <String>{
       ...discovered,
@@ -179,27 +187,75 @@ class CounterConfigEditorCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '{{counter:$counterKey}}',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+          Draggable<CanvasDropPayload>(
+            data: FieldTokenDropPayload(
+              name: 'Sayaç: $counterKey',
+              textTemplate: '{{counter:$counterKey}}',
+            ),
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: Material(
+              elevation: 6,
+              borderRadius: BorderRadius.circular(8),
+              color: const Color(0xFF0284C7).withValues(alpha: 0.94),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.pin_outlined,
+                      size: 15,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '{{counter:$counterKey}} ($p1)',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            child: Tooltip(
+              message: 'Tuvale sürükleyip bırakabilirsiniz',
+              child: Row(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(
+                      Icons.drag_indicator,
+                      size: 15,
+                      color: Color(0xFF38BDF8),
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Text(
+                      '{{counter:$counterKey}}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$p1, $p2…',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF38BDF8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                '$p1, $p2…',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF38BDF8),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 8),
           TouchIntStepper(

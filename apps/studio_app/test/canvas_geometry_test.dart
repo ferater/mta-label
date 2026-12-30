@@ -806,5 +806,77 @@ void main() {
       expect(placed.intersects(topBounds), isFalse);
       expect(placed.top, greaterThanOrEqualTo(topBounds.bottom));
     });
+
+    test('upsertComputedField with autoAddLayer automatically adds & selects layer with single Undo', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(designerProvider.notifier);
+      final beforeCount = container.read(designerProvider).layersTopFirst.length;
+
+      ctrl.upsertComputedField(
+        ComputedFieldDefinition(
+          key: 'lot_no',
+          label: 'Lot Numarası',
+          parts: const [
+            ComputedFieldPart(source: ComputedPartSource.literal, value: '2612'),
+          ],
+        ),
+        autoAddLayer: true,
+      );
+
+      final after = container.read(designerProvider);
+      expect(after.baseTemplate.computedFields.containsKey('lot_no'), isTrue);
+      expect(after.layersTopFirst.length, equals(beforeCount + 1));
+      final selected = after.selectedElement;
+      expect(selected, isA<TextElement>());
+      expect((selected! as TextElement).text, equals('{{lot_no}}'));
+      expect(selected.name, equals('Lot Numarası'));
+
+      ctrl.undo();
+      final undone = container.read(designerProvider);
+      expect(undone.baseTemplate.computedFields.containsKey('lot_no'), isFalse);
+      expect(undone.layersTopFirst.length, equals(beforeCount));
+    });
+
+    test('moveLayerToCanvasPoint unhides, repositions, selects layer, and supports Undo', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(designerProvider.notifier);
+      final targetEl = container.read(designerProvider).effective.elements.last;
+      final origX = targetEl.xUm;
+      final origY = targetEl.yUm;
+
+      // Hide layer first, then drop it onto canvas at (15mm, 25mm)
+      ctrl.toggleElementVisibility(targetEl.id);
+      expect(
+        container
+            .read(designerProvider)
+            .layersTopFirst
+            .firstWhere((l) => l.element.id == targetEl.id)
+            .isEffectivelyVisible,
+        isFalse,
+      );
+
+      ctrl.moveLayerToCanvasPoint(targetEl.id, xUm: 15000, yUm: 25000);
+      final moved = container.read(designerProvider);
+      expect(moved.selectedElementId, equals(targetEl.id));
+      final movedEl = moved.effective.elements.firstWhere(
+        (e) => e.id == targetEl.id,
+      );
+      expect(movedEl.visible, isTrue);
+      expect(movedEl.xUm, equals(15000));
+      expect(movedEl.yUm, equals(25000));
+
+      ctrl.undo();
+      final reverted = container
+          .read(designerProvider)
+          .baseTemplate
+          .elements[targetEl.id]!;
+      expect(reverted.xUm, equals(origX));
+      expect(reverted.yUm, equals(origY));
+      expect(reverted.visible, isFalse);
+    });
   });
 }

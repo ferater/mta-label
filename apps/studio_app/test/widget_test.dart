@@ -209,7 +209,7 @@ void main() {
     expect(find.text('Baskıda Yazdır'), findsNothing);
 
     // Clicking 'GS1-128 Barkod' layer (contains {{gtin}}, {{lot}}, {{counter:serial}})
-    // shows 'Yazdırma Ekranında İste' switch + Counter settings in Inspector (still no 'Baskıda Yazdır')
+    // shows TokenInsertBar (+ Tarih / SKT, + Hesaplanan), 'Yazdırma Ekranında İste' + Counter settings
     await tester.tap(
       find.descendant(of: layersPane, matching: find.text('GS1-128 Barkod')),
     );
@@ -221,6 +221,30 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
+    await tester.scrollUntilVisible(
+      find.text('+ Hesaplanan'),
+      200,
+      scrollable: inspectorScrollable,
+    );
+    expect(find.text('+ Tarih / SKT'), findsOneWidget);
+    expect(find.text('+ Hesaplanan'), findsOneWidget);
+
+    // Open NiceLabel-style Birleştir Builder via '+ Hesaplanan' and test 1-tap Lot No (261203503) preset
+    await tester.tap(find.text('+ Hesaplanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Birleştir — Yeni Hesaplanan Alan'), findsOneWidget);
+    expect(find.text('Hakkında'), findsOneWidget);
+    expect(find.text('Giriş Veri Kaynakları'), findsOneWidget);
+    expect(find.text('Çıkış Ayarları'), findsOneWidget);
+    expect(find.text('Veri kaynağı ekle'), findsOneWidget);
+    expect(find.text('Sabit metin ekle'), findsOneWidget);
+    await tester.tap(find.text('Örnek: Lot No (261203503)'));
+    await tester.pumpAndSettle();
+    expect(find.text('261203503'), findsOneWidget);
+    // Open Base Media Inspector (deselect canvas) -> create a new Computed Field -> automatically added to Layers!
+    await tester.tap(find.text('Alanı Kaydet'));
+    await tester.pumpAndSettle();
+
     await tester.scrollUntilVisible(
       find.text('Yazdırma Ekranında İste'),
       200,

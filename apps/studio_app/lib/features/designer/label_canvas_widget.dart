@@ -934,6 +934,7 @@ class LabelCanvasRenderBox extends RenderBox {
         final resolved = _variableEngine.evaluate(
           el.text,
           fields: fields,
+          computedFields: _effective.baseTemplate.computedFields,
           counterValues: previewCounters,
         );
         if (el.invertColors) {
@@ -966,6 +967,7 @@ class LabelCanvasRenderBox extends RenderBox {
         final resolved = _variableEngine.evaluate(
           el.data,
           fields: fields,
+          computedFields: _effective.baseTemplate.computedFields,
           counterValues: previewCounters,
         );
         _paintVectorBarcode(canvas, el, rect, resolved);
@@ -1074,6 +1076,7 @@ class LabelCanvasRenderBox extends RenderBox {
               final resolved = _variableEngine.evaluate(
                 raw,
                 fields: fields,
+                computedFields: _effective.baseTemplate.computedFields,
                 counterValues: previewCounters,
               );
               final cellRect = Rect.fromLTWH(

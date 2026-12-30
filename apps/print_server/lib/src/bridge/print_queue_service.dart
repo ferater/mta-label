@@ -66,6 +66,7 @@ class PrintQueueService {
     final counterKeys = _variables.extractCounterKeys(
       resolved.effective.elements,
       printableOnly: true,
+      computedFields: resolved.base.computedFields,
     );
     final previewCounters = <String, String>{};
     for (final key in counterKeys) {
