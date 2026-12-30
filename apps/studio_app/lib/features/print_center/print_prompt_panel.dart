@@ -5,6 +5,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
+import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 
 /// Snapshot of resolved counter state for a given template/variant/scope.
@@ -188,23 +189,15 @@ class PrintPromptPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: compact,
-            controlAffinity: ListTileControlAffinity.leading,
+          TouchBoolTabs(
+            label: 'Sayacı bu değerden devam ettir',
+            subtitle:
+                'Devam Ettir açıkken başarılı baskı sonrası sayaç güncellenir. '
+                'Yazdırma başarısız olursa sayaç otomatik korunur.',
             value: persistCounterOverrides,
-            onChanged: (v) {
-              if (v != null) onPersistChanged(v);
-            },
-            title: const Text(
-              'Sayacı bu değerden devam ettir',
-              style: TextStyle(fontSize: 13),
-            ),
-            subtitle: const Text(
-              'Açıkken başarılı baskı sonrası sayaç güncellenir. '
-              'Yazdırma başarısız olursa sayaç otomatik korunur.',
-              style: TextStyle(fontSize: 11),
-            ),
+            falseLabel: 'Tek Seferlik',
+            trueLabel: 'Devam Ettir',
+            onChanged: onPersistChanged,
           ),
         ],
       ],
@@ -227,22 +220,22 @@ class PrintPromptPanel extends StatelessWidget {
         ? 'Son basılan: ${status.config.formatValue(status.lastPrintedValue!)} • Sıradaki: ${status.config.formatValue(status.nextValue)}'
         : 'Henüz basılmadı • Varsayılan: ${status.config.formatValue(status.nextValue)}';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _PromptCounterInput(
-          fieldKey: ValueKey(
-            'pc_${effective.baseTemplate.id}_${effective.variant?.id ?? 'base'}_${counterScope.name}_${status.key}_${status.nextValue}',
-          ),
-          label: status.isPrompted
-              ? 'Sayaç: ${status.key} (Başlangıç — İstenen)'
-              : 'Sayaç: ${status.key} (Başlangıç Değeri)',
-          initialValue: effectiveStart,
-          defaultNextValue: status.nextValue,
-          helperText: '$statusHint  |  Basılacak: $rangePreview',
-          onChanged: (val) => onCounterStartChanged(status.key, val),
-        ),
-      ],
+    return TouchIntStepper(
+      fieldKey: ValueKey(
+        'pc_${effective.baseTemplate.id}_${effective.variant?.id ?? 'base'}_${counterScope.name}_${status.key}_${status.nextValue}',
+      ),
+      label: status.isPrompted
+          ? 'Sayaç: ${status.key} (Başlangıç — İstenen)'
+          : 'Sayaç: ${status.key} (Başlangıç Değeri)',
+      value: effectiveStart,
+      min: 0,
+      step: status.config.step,
+      compact: compact,
+      helperText: '$statusHint  |  Basılacak: $rangePreview',
+      onChanged: (val) => onCounterStartChanged(
+        status.key,
+        val == status.nextValue ? null : val,
+      ),
     );
   }
 }
@@ -297,74 +290,6 @@ class _PromptTextInputState extends State<_PromptTextInput> {
         border: const OutlineInputBorder(),
       ),
       onChanged: widget.onChanged,
-    );
-  }
-}
-
-class _PromptCounterInput extends StatefulWidget {
-  const _PromptCounterInput({
-    required this.fieldKey,
-    required this.label,
-    required this.initialValue,
-    required this.defaultNextValue,
-    required this.helperText,
-    required this.onChanged,
-  });
-
-  final Key fieldKey;
-  final String label;
-  final int initialValue;
-  final int defaultNextValue;
-  final String helperText;
-  final ValueChanged<int?> onChanged;
-
-  @override
-  State<_PromptCounterInput> createState() => _PromptCounterInputState();
-}
-
-class _PromptCounterInputState extends State<_PromptCounterInput> {
-  late final TextEditingController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: widget.initialValue.toString());
-  }
-
-  @override
-  void didUpdateWidget(covariant _PromptCounterInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fieldKey != widget.fieldKey) {
-      _ctrl.text = widget.initialValue.toString();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _ctrl,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        helperText: widget.helperText,
-        helperMaxLines: 2,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
-      onChanged: (raw) {
-        final parsed = int.tryParse(raw.trim());
-        if (parsed == null || parsed == widget.defaultNextValue) {
-          widget.onChanged(null);
-        } else {
-          widget.onChanged(parsed);
-        }
-      },
     );
   }
 }

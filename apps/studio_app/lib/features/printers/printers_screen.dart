@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/touch_inputs.dart';
 
 class PrintersScreen extends ConsumerWidget {
   const PrintersScreen({super.key});
@@ -125,12 +126,8 @@ class PrintersScreen extends ConsumerWidget {
     final nameCtrl = TextEditingController(text: initial?.name ?? '');
     final modelCtrl = TextEditingController(text: initial?.model ?? '');
     final hostCtrl = TextEditingController(text: initial?.host ?? '192.168.1.');
-    final portCtrl = TextEditingController(
-      text: (initial?.port ?? 9100).toString(),
-    );
-    final dpiCtrl = TextEditingController(
-      text: (initial?.dpi ?? 203).toString(),
-    );
+    var port = initial?.port ?? 9100;
+    var dpi = initial?.dpi ?? 203;
     var protocol = initial?.protocolId ?? KnownProtocols.zpl;
     var textMode = initial?.textRenderMode ?? TextRenderMode.smartHybrid;
 
@@ -140,105 +137,108 @@ class PrintersScreen extends ConsumerWidget {
         builder: (ctx, setState) => AlertDialog(
           title: Text(initial == null ? 'Yazıcı Ekle' : 'Yazıcı Düzenle'),
           content: SizedBox(
-            width: 420,
+            width: 440,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Yazıcı Adı'),
+                    decoration: const InputDecoration(
+                      labelText: 'Yazıcı Adı',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
                   ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: modelCtrl,
-                    decoration: const InputDecoration(labelText: 'Model'),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: hostCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'IP / Host',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: portCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Port'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: protocol,
-                          decoration: const InputDecoration(
-                            labelText: 'Komut Dili',
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: KnownProtocols.easyplug,
-                              child: Text('Easy Plug (ALX 924)'),
-                            ),
-                            DropdownMenuItem(
-                              value: KnownProtocols.tspl,
-                              child: Text('TSPL2 (GA-2408T)'),
-                            ),
-                            DropdownMenuItem(
-                              value: KnownProtocols.zpl,
-                              child: Text('ZPL II'),
-                            ),
-                            DropdownMenuItem(
-                              value: KnownProtocols.pdf,
-                              child: Text('PDF / A4'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setState(() => protocol = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: dpiCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'DPI'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<TextRenderMode>(
-                    initialValue: textMode,
                     decoration: const InputDecoration(
-                      labelText: 'Türkçe Karakter Stratejisi',
+                      labelText: 'Model',
+                      border: OutlineInputBorder(),
+                      isDense: true,
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: TextRenderMode.smartHybrid,
-                        child: Text('Akıllı Hibrit (Önerilen)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: hostCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'IP / Host',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TouchIntStepper(
+                    label: 'Port (TCP)',
+                    value: port,
+                    min: 1,
+                    max: 65535,
+                    compact: true,
+                    presets: const [
+                      TouchNumberPreset(9100),
+                      TouchNumberPreset(9200),
+                    ],
+                    onChanged: (v) => setState(() => port = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TouchSegmentedTabs<String>(
+                    label: 'Komut Dili',
+                    value: protocol,
+                    options: const [
+                      TouchTabOption(
+                        value: KnownProtocols.easyplug,
+                        label: 'Easy Plug',
                       ),
-                      DropdownMenuItem(
-                        value: TextRenderMode.native,
-                        child: Text('Saf Yerel Yazıcı Fontu'),
+                      TouchTabOption(
+                        value: KnownProtocols.tspl,
+                        label: 'TSPL2',
                       ),
-                      DropdownMenuItem(
-                        value: TextRenderMode.fullRaster,
-                        child: Text('Tam 1-Bit Raster'),
+                      TouchTabOption(
+                        value: KnownProtocols.zpl,
+                        label: 'ZPL II',
+                      ),
+                      TouchTabOption(
+                        value: KnownProtocols.pdf,
+                        label: 'PDF',
                       ),
                     ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => textMode = v);
-                    },
+                    onChanged: (v) => setState(() => protocol = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TouchIntStepper(
+                    label: 'Çözünürlük (DPI)',
+                    value: dpi,
+                    min: 100,
+                    max: 1200,
+                    compact: true,
+                    presets: const [
+                      TouchNumberPreset(203, '203 DPI'),
+                      TouchNumberPreset(300, '300 DPI'),
+                      TouchNumberPreset(600, '600 DPI'),
+                    ],
+                    onChanged: (v) => setState(() => dpi = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TouchSegmentedTabs<TextRenderMode>(
+                    label: 'Türkçe Karakter Stratejisi',
+                    value: textMode,
+                    options: const [
+                      TouchTabOption(
+                        value: TextRenderMode.smartHybrid,
+                        label: 'Akıllı Hibrit',
+                      ),
+                      TouchTabOption(
+                        value: TextRenderMode.native,
+                        label: 'Yerel Font',
+                      ),
+                      TouchTabOption(
+                        value: TextRenderMode.fullRaster,
+                        label: '1-Bit Raster',
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => textMode = v),
                   ),
                 ],
               ),
@@ -265,8 +265,8 @@ class PrintersScreen extends ConsumerWidget {
       model: modelCtrl.text.trim(),
       protocolId: protocol,
       host: hostCtrl.text.trim(),
-      port: int.tryParse(portCtrl.text) ?? 9100,
-      dpi: int.tryParse(dpiCtrl.text) ?? 203,
+      port: port,
+      dpi: dpi,
       maxWidthUm: initial?.maxWidthUm ?? 104000,
       textRenderMode: textMode,
       updatedAt: DateTime.now().toUtc(),

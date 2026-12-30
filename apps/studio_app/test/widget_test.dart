@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mta_studio_app/core/widgets/touch_inputs.dart';
 import 'package:mta_studio_app/features/designer/command_history.dart';
 import 'package:mta_studio_app/features/designer/designer_inspector_pane.dart';
 import 'package:mta_studio_app/features/designer/designer_palette_layers_pane.dart';
@@ -42,6 +43,114 @@ void main() {
     expect(stack.canRedo, isFalse);
   });
 
+  test('EditorHistoryStack coalesces live keystrokes on the same field into one Undo step', () {
+    final stack = EditorHistoryStack<String>(coalesceWindowMs: 1500);
+    var text = 'URN-001';
+
+    text = stack.run(
+      LambdaEditorCommand<String>(
+        description: 'Etiket değeri: sku',
+        coalesceKey: 'variant_field:v1:sku',
+        onExecute: (_) => 'URN-0012',
+        onUndo: (_) => 'URN-001',
+      ),
+      text,
+      nowMs: 1000,
+    );
+    text = stack.run(
+      LambdaEditorCommand<String>(
+        description: 'Etiket değeri: sku',
+        coalesceKey: 'variant_field:v1:sku',
+        onExecute: (_) => 'URN-00123',
+        onUndo: (_) => 'URN-0012',
+      ),
+      text,
+      nowMs: 1200,
+    );
+
+    expect(text, equals('URN-00123'));
+    expect(stack.undoLength, equals(1));
+    text = stack.undo(text);
+    expect(text, equals('URN-001'));
+  });
+
+  test('computeSteppedNumber clamps, rounds, and wraps cleanly', () {
+    expect(
+      computeSteppedNumber(current: 10.0, delta: 1.0, min: 4.0, max: 96.0),
+      equals(11.0),
+    );
+    expect(
+      computeSteppedNumber(current: 4.0, delta: -1.0, min: 4.0, max: 96.0),
+      equals(4.0),
+    );
+    expect(
+      computeSteppedNumber(
+        current: 0.0,
+        delta: -1.0,
+        min: 0.0,
+        max: 360.0,
+        wrap: true,
+        decimals: 0,
+      ),
+      equals(359.0),
+    );
+  });
+
+  testWidgets('TouchFontSizeField, TouchNumberStepper, and TouchBoolTabs work without keyboard', (
+    tester,
+  ) async {
+    var fontSize = 10.0;
+    var copies = 1;
+    var bold = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                TouchFontSizeField(
+                  label: 'Yazı Boyutu (pt)',
+                  valuePt: fontSize,
+                  onChanged: (v) => setState(() => fontSize = v),
+                ),
+                TouchIntStepper(
+                  label: 'Kopya Adedi',
+                  value: copies,
+                  min: 1,
+                  onChanged: (v) => setState(() => copies = v),
+                ),
+                TouchBoolTabs(
+                  label: 'Kalın (Bold)',
+                  value: bold,
+                  falseLabel: 'Normal',
+                  trueLabel: 'Kalın',
+                  onChanged: (v) => setState(() => bold = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('A+'));
+    await tester.pump();
+    expect(fontSize, equals(11.0));
+
+    await tester.tap(find.text('A−'));
+    await tester.pump();
+    expect(fontSize, equals(10.0));
+
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(copies, equals(2));
+
+    await tester.tap(find.text('Kalın'));
+    await tester.pump();
+    expect(bold, isTrue);
+  });
+
   testWidgets('StudioShell renders Designer, Printers, and Print Center tabs', (
     tester,
   ) async {
@@ -54,7 +163,8 @@ void main() {
 
     expect(find.text('Tasarım'), findsOneWidget);
     expect(find.text('Şablonlar'), findsOneWidget);
-    expect(find.text('Ürünler'), findsOneWidget);
+    expect(find.text('Etiketler'), findsOneWidget);
+    expect(find.byIcon(Icons.label_outlined), findsOneWidget);
     expect(find.text('Yazdır'), findsOneWidget);
     expect(find.text('Yazıcılar'), findsOneWidget);
     expect(find.text('Geçmiş'), findsOneWidget);
@@ -144,10 +254,10 @@ void main() {
     // Save button starts disabled until a change is made (or after undo? undo marks dirty so check fresh state via discard)
     // Re-open clean template test continues below without asserting saveBtn.onPressed == null after mutation.
 
-    // Header searchable product picker opens and lists products (never Base templates)
-    await tester.tap(find.textContaining('Ürün Seç'));
+    // Header searchable label picker opens and lists labels (never Base templates)
+    await tester.tap(find.textContaining('Etiket Seç'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Ürün ara'), findsOneWidget);
+    expect(find.textContaining('Etiket ara'), findsOneWidget);
     expect(find.textContaining('Çiğ Köfte 500g'), findsOneWidget);
     expect(find.textContaining('Base Şablon:'), findsNothing);
     // Pick a product -> confirm discard dirty dialog -> header hides redundant left badge and shows split Save menu arrow
@@ -162,24 +272,31 @@ void main() {
     // Layer drag handles remain visible in Product mode too!
     expect(find.byIcon(Icons.drag_indicator), findsWidgets);
 
-    // Base Templates tab has Settings / Printer assignment button
+    // Live keystroke test: typing into SKU field immediately updates designer state (Save enables without blur)
+    final skuField = find.widgetWithText(TextField, 'Ürün Kodu / SKU ({{sku}})');
+    expect(skuField, findsOneWidget);
+    await tester.enterText(skuField, 'URN-0013');
+    await tester.pump();
+    expect(find.text('URN-0013'), findsWidgets);
+
+    // Base Templates tab has Settings / Printer assignment and Etiket Ekle button
     await tester.tap(find.text('Şablonlar'));
     await tester.pumpAndSettle();
     expect(find.text('Ayarlar / Yazıcı'), findsWidgets);
+    expect(find.text('Etiket Ekle'), findsWidgets);
 
-    // Products tab creates a new product cleanly without silent failure
-    await tester.tap(find.text('Ürünler'));
+    // Labels tab creates a new label cleanly without silent failure
+    await tester.tap(find.text('Etiketler'));
     await tester.pumpAndSettle();
-    expect(find.text('Ürünler (Varyasyonlar)'), findsOneWidget);
     expect(find.text('Verileri Düzenle'), findsWidgets);
 
-    await tester.tap(find.text('Yeni Ürün Ekle'));
+    await tester.tap(find.text('Yeni Etiket Ekle'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Ürün Adı *'),
+      find.widgetWithText(TextField, 'Etiket Adı *'),
       'Baklava 1kg',
     );
-    await tester.tap(find.text('Ürünü Oluştur'));
+    await tester.tap(find.text('Etiketi Oluştur'));
     await tester.pumpAndSettle();
     expect(find.text('Baklava 1kg'), findsOneWidget);
 

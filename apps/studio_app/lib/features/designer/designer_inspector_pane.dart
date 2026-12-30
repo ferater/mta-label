@@ -1,9 +1,12 @@
-/// Right Property Inspector pane (single element, multi-select anchor summary, & media).
+/// Right Property Inspector pane (single element, multi-select anchor summary,
+/// Base media, & Label variable data) with live keystroke updates and
+/// touch-friendly stepper / font-size / segmented-tab controls.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
+import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 import 'canvas_geometry.dart';
 import 'counter_inspector_section.dart';
@@ -28,103 +31,7 @@ class DesignerInspectorPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final selCount = state.selectedElementIds.length;
     if (selCount > 1) {
-      final anchorEl = state.effective.elements
-          .where((e) => e.id == state.anchorElementId)
-          .firstOrNull;
-      return ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          Text(
-            '$selCount Öge Seçili',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 6),
-          if (anchorEl != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF10B981)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.anchor, size: 15, color: Color(0xFF10B981)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Sabit Referans (Son Seçilen): ${anchorEl.name}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const Text(
-            'Hizalama yaparken son seçilen (yeşil çerçeveli) öge sabit kalır, '
-            'diğer seçili ögeler ona göre hizalanır.',
-            style: TextStyle(fontSize: 12),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.left),
-                icon: const Icon(Icons.align_horizontal_left, size: 16),
-                label: const Text('Sol'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.centerH),
-                icon: const Icon(Icons.align_horizontal_center, size: 16),
-                label: const Text('Y. Orta'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.right),
-                icon: const Icon(Icons.align_horizontal_right, size: 16),
-                label: const Text('Sağ'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.top),
-                icon: const Icon(Icons.align_vertical_top, size: 16),
-                label: const Text('Üst'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.centerV),
-                icon: const Icon(Icons.align_vertical_center, size: 16),
-                label: const Text('D. Orta'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ctrl.alignSelected(AlignmentAction.bottom),
-                icon: const Icon(Icons.align_vertical_bottom, size: 16),
-                label: const Text('Alt'),
-              ),
-              if (selCount >= 3) ...[
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      ctrl.alignSelected(AlignmentAction.distributeH),
-                  icon: const Icon(Icons.view_column_outlined, size: 16),
-                  label: const Text('Yatay Dağıt'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      ctrl.alignSelected(AlignmentAction.distributeV),
-                  icon: const Icon(Icons.view_agenda_outlined, size: 16),
-                  label: const Text('Dikey Dağıt'),
-                ),
-              ],
-            ],
-          ),
-          const Divider(height: 24),
-          FilledButton.tonalIcon(
-            onPressed: ctrl.deleteSelectedElements,
-            icon: const Icon(Icons.delete_outline),
-            label: Text('$selCount Ögeyi Sil'),
-          ),
-        ],
-      );
+      return _buildMultiSelectInspector(context, selCount);
     }
 
     final el = state.selectedElement;
@@ -197,308 +104,77 @@ class DesignerInspectorPane extends StatelessWidget {
             ),
           ),
         ],
-        _mmField(el.id, ElementPropertyKeys.xUm, 'X (mm)', el.xUm),
-        _mmField(el.id, ElementPropertyKeys.yUm, 'Y (mm)', el.yUm),
-        _mmField(el.id, ElementPropertyKeys.widthUm, 'Genişlik (mm)', el.widthUm),
-        _mmField(
+        _mmStepper(el.id, ElementPropertyKeys.xUm, 'X (mm)', el.xUm),
+        _mmStepper(el.id, ElementPropertyKeys.yUm, 'Y (mm)', el.yUm),
+        _mmStepper(
+          el.id,
+          ElementPropertyKeys.widthUm,
+          'Genişlik (mm)',
+          el.widthUm,
+          minMm: 2.0,
+        ),
+        _mmStepper(
           el.id,
           ElementPropertyKeys.heightUm,
           'Yükseklik (mm)',
           el.heightUm,
+          minMm: 1.0,
         ),
-        const SizedBox(height: 8),
-        if (el is BarcodeElement) ...[
-          DropdownButtonFormField<int>(
-            key: ValueKey('rot_${el.id}_${el.rotation.degrees}'),
-            initialValue: el.rotation.degrees,
-            decoration: _propDecoration(
+        const SizedBox(height: 6),
+        if (el is BarcodeElement)
+          TouchSegmentedTabs<int>(
+            label: 'Döndürme (Barkod)',
+            subtitle: 'Barkodlar tarayıcı uyumluluğu için 90° adımlı döner.',
+            value: el.rotation.degrees,
+            isOverridden: _isOverridden(el.id, ElementPropertyKeys.rotation),
+            onResetToBase: _resetCallback(el.id, ElementPropertyKeys.rotation),
+            options: const [
+              TouchTabOption(value: 0, label: '0°'),
+              TouchTabOption(value: 90, label: '90°'),
+              TouchTabOption(value: 180, label: '180°'),
+              TouchTabOption(value: 270, label: '270°'),
+            ],
+            onChanged: (deg) => ctrl.updateElementProperties(
               el.id,
-              ElementPropertyKeys.rotation,
-              'Döndürme (Barkod)',
+              {ElementPropertyKeys.rotation: deg.toDouble()},
+              description: 'Ögeyi döndür ($deg°)',
             ),
-            items: const [
-              DropdownMenuItem(value: 0, child: Text('0°')),
-              DropdownMenuItem(value: 90, child: Text('90°')),
-              DropdownMenuItem(value: 180, child: Text('180°')),
-              DropdownMenuItem(value: 270, child: Text('270°')),
+          )
+        else
+          TouchNumberStepper(
+            fieldKey: ValueKey('rot_free_${el.id}'),
+            label: 'Döndürme Açısı (0°–359°)',
+            value: el.rotationDegrees,
+            step: 1,
+            min: 0,
+            max: 360,
+            wrap: true,
+            decimals: 0,
+            unit: '°',
+            isOverridden: _isOverridden(el.id, ElementPropertyKeys.rotation),
+            onResetToBase: _resetCallback(el.id, ElementPropertyKeys.rotation),
+            helperText:
+                'Tuval üstündeki döndürme tutamacını sürükleyebilirsiniz (Shift: 15°).',
+            presets: const [
+              TouchNumberPreset(0, '0°'),
+              TouchNumberPreset(90, '90°'),
+              TouchNumberPreset(180, '180°'),
+              TouchNumberPreset(270, '270°'),
             ],
             onChanged: (deg) {
-              if (deg != null) {
-                ctrl.updateElementProperties(el.id, {
-                  ElementPropertyKeys.rotation: deg.toDouble(),
-                });
-              }
-            },
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'Barkodlar tarayıcı uyumluluğu için 90° adımlı döner.',
-              style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-            ),
-          ),
-        ] else ...[
-          _CommitOnBlurTextField(
-            fieldKey: ValueKey('rot_free_${el.id}_${el.rotationDegrees}'),
-            initialValue: el.rotationDegrees == el.rotationDegrees.roundToDouble()
-                ? el.rotationDegrees.round().toString()
-                : el.rotationDegrees.toStringAsFixed(1),
-            decoration: _propDecoration(
-              el.id,
-              ElementPropertyKeys.rotation,
-              'Döndürme Açısı (0°–359°)',
-            ),
-            keyboardType: TextInputType.number,
-            onCommit: (val) {
-              final parsed = double.tryParse(val.replaceAll(',', '.'));
-              if (parsed != null) {
-                final norm = LabelRotation.normalizeDegrees(parsed);
-                ctrl.updateElementProperties(
-                  el.id,
-                  {ElementPropertyKeys.rotation: norm},
-                  description: 'Ögeyi döndür (${norm.round()}°)',
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final preset in const [0, 90, 180, 270])
-                ChoiceChip(
-                  label: Text('$preset°', style: const TextStyle(fontSize: 11)),
-                  visualDensity: VisualDensity.compact,
-                  selected: (el.rotationDegrees - preset).abs() < 0.5,
-                  onSelected: (_) => ctrl.updateElementProperties(
-                    el.id,
-                    {ElementPropertyKeys.rotation: preset.toDouble()},
-                    description: 'Ögeyi döndür ($preset°)',
-                  ),
-                ),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'Tuval üstündeki döndürme tutamacını sürükleyebilirsiniz (Shift: 15°).',
-              style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-            ),
-          ),
-        ],
-        const Divider(height: 24),
-        if (el is TextElement) ...[
-          _CommitOnBlurTextField(
-            fieldKey: ValueKey('txt_${el.id}_${el.text}'),
-            initialValue: el.text,
-            maxLines: 3,
-            decoration: _propDecoration(
-              el.id,
-              ElementPropertyKeys.text,
-              'Metin / Değişken ({{alan}} veya {{alan|varsayılan}})',
-            ),
-            onCommit: (val) => ctrl.updateElementProperties(el.id, {
-              ElementPropertyKeys.text: val,
-            }),
-          ),
-          const SizedBox(height: 10),
-          _CommitOnBlurTextField(
-            fieldKey: ValueKey('fs_${el.id}_${el.fontSizePt}'),
-            initialValue: el.fontSizePt.toStringAsFixed(1),
-            decoration: _propDecoration(
-              el.id,
-              ElementPropertyKeys.fontSizePt,
-              'Yazı Boyutu (pt)',
-            ),
-            keyboardType: TextInputType.number,
-            onCommit: (val) {
-              final pt = double.tryParse(val.replaceAll(',', '.'));
-              if (pt != null && pt >= 4) {
-                ctrl.updateElementProperties(el.id, {
-                  ElementPropertyKeys.fontSizePt: pt,
-                });
-              }
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Kalın (Bold)'),
-            value: el.bold,
-            onChanged: (v) => ctrl.updateElementProperties(el.id, {
-              ElementPropertyKeys.bold: v,
-            }),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Ters Renk (Siyah Zemin)'),
-            value: el.invertColors,
-            onChanged: (v) => ctrl.updateElementProperties(el.id, {
-              ElementPropertyKeys.invertColors: v,
-            }),
-          ),
-          _ElementVariableDefaultsSection(
-            element: el,
-            state: state,
-            ctrl: ctrl,
-          ),
-        ],
-        if (el is BarcodeElement) ...[
-          DropdownButtonFormField<BarcodeSymbology>(
-            key: ValueKey('sym_${el.id}_${el.symbology.name}'),
-            initialValue: el.symbology,
-            decoration: _propDecoration(
-              el.id,
-              ElementPropertyKeys.symbology,
-              'Barkod Türü',
-            ),
-            items: [
-              for (final sym in BarcodeSymbology.values)
-                DropdownMenuItem(value: sym, child: Text(sym.name)),
-            ],
-            onChanged: (sym) {
-              if (sym != null) {
-                ctrl.updateElementProperties(el.id, {
-                  ElementPropertyKeys.symbology: sym.name,
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 10),
-          _CommitOnBlurTextField(
-            fieldKey: ValueKey('bdata_${el.id}_${el.data}'),
-            initialValue: el.data,
-            decoration: _propDecoration(
-              el.id,
-              ElementPropertyKeys.data,
-              'Barkod Verisi / GS1 AI',
-            ),
-            onCommit: (val) => ctrl.updateElementProperties(el.id, {
-              ElementPropertyKeys.data: val,
-            }),
-          ),
-          const SizedBox(height: 10),
-          if (el.symbology.is2D)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                '2D barkod (QR / DataMatrix) boyutu, yukarıdaki Genişlik × Yükseklik (mm) kutusuna göre baskıda otomatik ölçeklenir.',
-                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-              ),
-            )
-          else
-            _CommitOnBlurTextField(
-              fieldKey: ValueKey('bmod_${el.id}_${el.moduleWidthDots}'),
-              initialValue: el.moduleWidthDots.toString(),
-              keyboardType: TextInputType.number,
-              decoration: _propDecoration(
+              final norm = LabelRotation.normalizeDegrees(deg);
+              ctrl.updateElementProperties(
                 el.id,
-                ElementPropertyKeys.moduleWidthDots,
-                'Çubuk / Modül Kalınlığı (dot)',
-              ),
-              onCommit: (val) {
-                final dots = int.tryParse(val.trim());
-                if (dots != null && dots >= 1 && dots <= 12) {
-                  ctrl.updateElementProperties(el.id, {
-                    ElementPropertyKeys.moduleWidthDots: dots,
-                  });
-                }
-              },
-            ),
-          if (!el.symbology.is2D) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Altında Yazı (HRI)'),
-              value: el.showHumanReadable,
-              onChanged: (v) => ctrl.updateElementProperties(el.id, {
-                ElementPropertyKeys.showHumanReadable: v,
-              }),
-            ),
-            if (el.showHumanReadable) ...[
-              _CommitOnBlurTextField(
-                fieldKey: ValueKey(
-                  'bhri_pt_${el.id}_${el.humanReadableFontSizePt}',
-                ),
-                initialValue: (el.humanReadableFontSizePt ?? 8.0)
-                    .toStringAsFixed(1),
-                keyboardType: TextInputType.number,
-                decoration: _propDecoration(
-                  el.id,
-                  ElementPropertyKeys.humanReadableFontSizePt,
-                  'Alt Yazı Boyutu (pt)',
-                ),
-                onCommit: (val) {
-                  final pt = double.tryParse(val.replaceAll(',', '.'));
-                  if (pt != null && pt >= 4.0 && pt <= 48.0) {
-                    ctrl.updateElementProperties(el.id, {
-                      ElementPropertyKeys.humanReadableFontSizePt: pt,
-                    });
-                  }
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Alt Yazı Kalın (Bold)'),
-                value: el.humanReadableBold,
-                onChanged: (v) => ctrl.updateElementProperties(el.id, {
-                  ElementPropertyKeys.humanReadableBold: v,
-                }),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Alt Yazı Hizalama',
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final entry in const [
-                    (TextAlignment.left, 'Sol'),
-                    (TextAlignment.center, 'Orta'),
-                    (TextAlignment.right, 'Sağ'),
-                  ])
-                    ChoiceChip(
-                      label: Text(entry.$2, style: const TextStyle(fontSize: 12)),
-                      visualDensity: VisualDensity.compact,
-                      selected: el.humanReadableAlignment == entry.$1,
-                      onSelected: (_) => ctrl.updateElementProperties(el.id, {
-                        ElementPropertyKeys.humanReadableAlignment:
-                            entry.$1.name,
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-            ],
-          ],
-          _ElementVariableDefaultsSection(
-            element: el,
-            state: state,
-            ctrl: ctrl,
+                {ElementPropertyKeys.rotation: norm},
+                description: 'Ögeyi döndür (${norm.round()}°)',
+                coalesceKey: 'el:${el.id}:rot',
+              );
+            },
           ),
-        ],
-        if (el is ShapeElement) ...[
-          _mmField(
-            el.id,
-            ElementPropertyKeys.strokeWidthUm,
-            'Çizgi Kalınlığı (mm)',
-            el.strokeWidthUm,
-          ),
-          if (el.shapeKind != ShapeKind.line)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('İçi Dolu (Dolgulu Şekil)'),
-              subtitle: const Text(
-                'Kapalıyken yalnızca kenarlıktan seçilir',
-                style: TextStyle(fontSize: 11),
-              ),
-              value: el.filled,
-              onChanged: (v) => ctrl.updateElementProperties(el.id, {
-                ElementPropertyKeys.filled: v,
-              }),
-            ),
-        ],
+        const Divider(height: 24),
+        if (el is TextElement) ..._buildTextFields(el),
+        if (el is BarcodeElement) ..._buildBarcodeFields(el),
+        if (el is ShapeElement) ..._buildShapeFields(el),
         if (el is ImageElement) ImageInspectorSection(element: el, ctrl: ctrl),
         if (el is TableElement) ...[
           TableInspectorSection(element: el, ctrl: ctrl),
@@ -517,38 +193,444 @@ class DesignerInspectorPane extends StatelessWidget {
     );
   }
 
-  Widget _mmField(String elementId, String propKey, String label, int currentUm) {
-    final mm = DotConverter.umToMm(currentUm).toStringAsFixed(1);
+  Widget _buildMultiSelectInspector(BuildContext context, int selCount) {
+    final anchorEl = state.effective.elements
+        .where((e) => e.id == state.anchorElementId)
+        .firstOrNull;
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Text(
+          '$selCount Öge Seçili',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 6),
+        if (anchorEl != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFF10B981)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.anchor, size: 15, color: Color(0xFF10B981)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Sabit Referans (Son Seçilen): ${anchorEl.name}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const Text(
+          'Hizalama yaparken son seçilen (yeşil çerçeveli) öge sabit kalır, '
+          'diğer seçili ögeler ona göre hizalanır.',
+          style: TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.left),
+              icon: const Icon(Icons.align_horizontal_left, size: 16),
+              label: const Text('Sol'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.centerH),
+              icon: const Icon(Icons.align_horizontal_center, size: 16),
+              label: const Text('Y. Orta'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.right),
+              icon: const Icon(Icons.align_horizontal_right, size: 16),
+              label: const Text('Sağ'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.top),
+              icon: const Icon(Icons.align_vertical_top, size: 16),
+              label: const Text('Üst'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.centerV),
+              icon: const Icon(Icons.align_vertical_center, size: 16),
+              label: const Text('D. Orta'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => ctrl.alignSelected(AlignmentAction.bottom),
+              icon: const Icon(Icons.align_vertical_bottom, size: 16),
+              label: const Text('Alt'),
+            ),
+            if (selCount >= 3) ...[
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ctrl.alignSelected(AlignmentAction.distributeH),
+                icon: const Icon(Icons.view_column_outlined, size: 16),
+                label: const Text('Yatay Dağıt'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ctrl.alignSelected(AlignmentAction.distributeV),
+                icon: const Icon(Icons.view_agenda_outlined, size: 16),
+                label: const Text('Dikey Dağıt'),
+              ),
+            ],
+          ],
+        ),
+        const Divider(height: 24),
+        FilledButton.tonalIcon(
+          onPressed: ctrl.deleteSelectedElements,
+          icon: const Icon(Icons.delete_outline),
+          label: Text('$selCount Ögeyi Sil'),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildTextFields(TextElement el) => [
+    LiveTextField(
+      fieldKey: ValueKey('txt_${el.id}'),
+      initialValue: el.text,
+      maxLines: 3,
+      decoration: _propDecoration(
+        el.id,
+        ElementPropertyKeys.text,
+        'Metin / Değişken ({{alan}} veya {{alan|varsayılan}})',
+      ),
+      onChanged: (val) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.text: val},
+        description: 'Metni düzenle',
+        coalesceKey: 'el:${el.id}:text',
+      ),
+    ),
+    const SizedBox(height: 12),
+    TouchFontSizeField(
+      fieldKey: ValueKey('fs_${el.id}'),
+      label: 'Yazı Boyutu (pt)',
+      valuePt: el.fontSizePt,
+      isOverridden: _isOverridden(el.id, ElementPropertyKeys.fontSizePt),
+      onResetToBase: _resetCallback(el.id, ElementPropertyKeys.fontSizePt),
+      onChanged: (pt) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.fontSizePt: pt},
+        description: 'Yazı boyutunu değiştir',
+        coalesceKey: 'el:${el.id}:fs',
+      ),
+    ),
+    const SizedBox(height: 12),
+    TouchBoolTabs(
+      label: 'Kalın (Bold)',
+      value: el.bold,
+      falseLabel: 'Normal',
+      trueLabel: 'Kalın',
+      trueIcon: Icons.format_bold,
+      boldTrueLabel: true,
+      isOverridden: _isOverridden(el.id, ElementPropertyKeys.bold),
+      onResetToBase: _resetCallback(el.id, ElementPropertyKeys.bold),
+      onChanged: (v) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.bold: v},
+        description: v ? 'Kalın yap' : 'Normal yap',
+      ),
+    ),
+    const SizedBox(height: 10),
+    TouchBoolTabs(
+      label: 'Ters Renk (Siyah Zemin)',
+      value: el.invertColors,
+      falseLabel: 'Normal',
+      trueLabel: 'Siyah Zemin',
+      trueIcon: Icons.invert_colors,
+      isOverridden: _isOverridden(el.id, ElementPropertyKeys.invertColors),
+      onResetToBase: _resetCallback(el.id, ElementPropertyKeys.invertColors),
+      onChanged: (v) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.invertColors: v},
+        description: 'Ters renk değiştir',
+      ),
+    ),
+    const SizedBox(height: 10),
+    TouchSegmentedTabs<TextAlignment>(
+      label: 'Metin Hizalama',
+      value: el.alignment,
+      isOverridden: _isOverridden(el.id, ElementPropertyKeys.alignment),
+      onResetToBase: _resetCallback(el.id, ElementPropertyKeys.alignment),
+      options: const [
+        TouchTabOption(
+          value: TextAlignment.left,
+          label: 'Sol',
+          icon: Icons.format_align_left,
+        ),
+        TouchTabOption(
+          value: TextAlignment.center,
+          label: 'Orta',
+          icon: Icons.format_align_center,
+        ),
+        TouchTabOption(
+          value: TextAlignment.right,
+          label: 'Sağ',
+          icon: Icons.format_align_right,
+        ),
+      ],
+      onChanged: (align) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.alignment: align.name},
+        description: 'Metin hizalamasını değiştir',
+      ),
+    ),
+    _ElementVariableDefaultsSection(element: el, state: state, ctrl: ctrl),
+  ];
+
+  List<Widget> _buildBarcodeFields(BarcodeElement el) => [
+    DropdownButtonFormField<BarcodeSymbology>(
+      key: ValueKey('sym_${el.id}_${el.symbology.name}'),
+      initialValue: el.symbology,
+      decoration: _propDecoration(
+        el.id,
+        ElementPropertyKeys.symbology,
+        'Barkod Türü',
+      ),
+      items: [
+        for (final sym in BarcodeSymbology.values)
+          DropdownMenuItem(value: sym, child: Text(sym.name)),
+      ],
+      onChanged: (sym) {
+        if (sym != null) {
+          ctrl.updateElementProperties(el.id, {
+            ElementPropertyKeys.symbology: sym.name,
+          });
+        }
+      },
+    ),
+    const SizedBox(height: 10),
+    LiveTextField(
+      fieldKey: ValueKey('bdata_${el.id}'),
+      initialValue: el.data,
+      decoration: _propDecoration(
+        el.id,
+        ElementPropertyKeys.data,
+        'Barkod Verisi / GS1 AI',
+      ),
+      onChanged: (val) => ctrl.updateElementProperties(
+        el.id,
+        {ElementPropertyKeys.data: val},
+        description: 'Barkod verisini düzenle',
+        coalesceKey: 'el:${el.id}:bdata',
+      ),
+    ),
+    const SizedBox(height: 10),
+    if (el.symbology.is2D)
+      const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Text(
+          '2D barkod (QR / DataMatrix) boyutu, yukarıdaki Genişlik × Yükseklik (mm) kutusuna göre baskıda otomatik ölçeklenir.',
+          style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+        ),
+      )
+    else ...[
+      TouchIntStepper(
+        fieldKey: ValueKey('bmod_${el.id}'),
+        label: 'Çubuk / Modül Kalınlığı (dot)',
+        value: el.moduleWidthDots,
+        min: 1,
+        max: 12,
+        unit: 'dot',
+        isOverridden: _isOverridden(el.id, ElementPropertyKeys.moduleWidthDots),
+        onResetToBase: _resetCallback(
+          el.id,
+          ElementPropertyKeys.moduleWidthDots,
+        ),
+        onChanged: (dots) => ctrl.updateElementProperties(
+          el.id,
+          {ElementPropertyKeys.moduleWidthDots: dots},
+          description: 'Çubuk kalınlığını değiştir',
+          coalesceKey: 'el:${el.id}:bmod',
+        ),
+      ),
+      const SizedBox(height: 10),
+      TouchBoolTabs(
+        label: 'Altında Yazı (HRI)',
+        value: el.showHumanReadable,
+        falseLabel: 'Gizli',
+        trueLabel: 'Göster',
+        isOverridden: _isOverridden(
+          el.id,
+          ElementPropertyKeys.showHumanReadable,
+        ),
+        onResetToBase: _resetCallback(
+          el.id,
+          ElementPropertyKeys.showHumanReadable,
+        ),
+        onChanged: (v) => ctrl.updateElementProperties(el.id, {
+          ElementPropertyKeys.showHumanReadable: v,
+        }),
+      ),
+      if (el.showHumanReadable) ...[
+        const SizedBox(height: 10),
+        TouchFontSizeField(
+          fieldKey: ValueKey('bhri_pt_${el.id}'),
+          label: 'Alt Yazı Boyutu (pt)',
+          valuePt: el.humanReadableFontSizePt ?? 8.0,
+          minPt: 4.0,
+          maxPt: 48.0,
+          isOverridden: _isOverridden(
+            el.id,
+            ElementPropertyKeys.humanReadableFontSizePt,
+          ),
+          onResetToBase: _resetCallback(
+            el.id,
+            ElementPropertyKeys.humanReadableFontSizePt,
+          ),
+          onChanged: (pt) => ctrl.updateElementProperties(
+            el.id,
+            {ElementPropertyKeys.humanReadableFontSizePt: pt},
+            description: 'Barkod alt yazı boyutunu değiştir',
+            coalesceKey: 'el:${el.id}:bhri_pt',
+          ),
+        ),
+        const SizedBox(height: 10),
+        TouchBoolTabs(
+          label: 'Alt Yazı Kalın (Bold)',
+          value: el.humanReadableBold,
+          falseLabel: 'Normal',
+          trueLabel: 'Kalın',
+          trueIcon: Icons.format_bold,
+          boldTrueLabel: true,
+          isOverridden: _isOverridden(
+            el.id,
+            ElementPropertyKeys.humanReadableBold,
+          ),
+          onResetToBase: _resetCallback(
+            el.id,
+            ElementPropertyKeys.humanReadableBold,
+          ),
+          onChanged: (v) => ctrl.updateElementProperties(el.id, {
+            ElementPropertyKeys.humanReadableBold: v,
+          }),
+        ),
+        const SizedBox(height: 10),
+        TouchSegmentedTabs<TextAlignment>(
+          label: 'Alt Yazı Hizalama',
+          value: el.humanReadableAlignment,
+          isOverridden: _isOverridden(
+            el.id,
+            ElementPropertyKeys.humanReadableAlignment,
+          ),
+          onResetToBase: _resetCallback(
+            el.id,
+            ElementPropertyKeys.humanReadableAlignment,
+          ),
+          options: const [
+            TouchTabOption(
+              value: TextAlignment.left,
+              label: 'Sol',
+              icon: Icons.format_align_left,
+            ),
+            TouchTabOption(
+              value: TextAlignment.center,
+              label: 'Orta',
+              icon: Icons.format_align_center,
+            ),
+            TouchTabOption(
+              value: TextAlignment.right,
+              label: 'Sağ',
+              icon: Icons.format_align_right,
+            ),
+          ],
+          onChanged: (align) => ctrl.updateElementProperties(el.id, {
+            ElementPropertyKeys.humanReadableAlignment: align.name,
+          }),
+        ),
+      ],
+    ],
+    _ElementVariableDefaultsSection(element: el, state: state, ctrl: ctrl),
+  ];
+
+  List<Widget> _buildShapeFields(ShapeElement el) => [
+    _mmStepper(
+      el.id,
+      ElementPropertyKeys.strokeWidthUm,
+      'Çizgi Kalınlığı (mm)',
+      el.strokeWidthUm,
+      stepMm: 0.1,
+      minMm: 0.1,
+      maxMm: 20.0,
+    ),
+    if (el.shapeKind != ShapeKind.line) ...[
+      const SizedBox(height: 4),
+      TouchBoolTabs(
+        label: 'Şekil Dolgusu',
+        subtitle: 'Çerçeve modunda yalnızca kenarlıktan seçilir',
+        value: el.filled,
+        falseLabel: 'Çerçeve',
+        trueLabel: 'İçi Dolu',
+        isOverridden: _isOverridden(el.id, ElementPropertyKeys.filled),
+        onResetToBase: _resetCallback(el.id, ElementPropertyKeys.filled),
+        onChanged: (v) => ctrl.updateElementProperties(el.id, {
+          ElementPropertyKeys.filled: v,
+        }),
+      ),
+    ],
+  ];
+
+  Widget _mmStepper(
+    String elementId,
+    String propKey,
+    String label,
+    int currentUm, {
+    double stepMm = 1.0,
+    double? minMm,
+    double? maxMm,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: TextFormField(
-        key: ValueKey('${elementId}_${propKey}_$currentUm'),
-        initialValue: mm,
-        keyboardType: TextInputType.number,
-        decoration: _propDecoration(elementId, propKey, label),
-        onFieldSubmitted: (val) {
-          final parsed = double.tryParse(val.replaceAll(',', '.'));
-          if (parsed != null) {
-            ctrl.updateElementProperties(elementId, {
-              propKey: DotConverter.mmToUm(parsed),
-            });
-          }
-        },
+      child: TouchNumberStepper(
+        fieldKey: ValueKey('${elementId}_$propKey'),
+        label: label,
+        value: DotConverter.umToMm(currentUm),
+        step: stepMm,
+        min: minMm,
+        max: maxMm,
+        decimals: 1,
+        unit: 'mm',
+        isOverridden: _isOverridden(elementId, propKey),
+        onResetToBase: _resetCallback(elementId, propKey),
+        onChanged: (mm) => ctrl.updateElementProperties(
+          elementId,
+          {propKey: DotConverter.mmToUm(mm)},
+          description: '$label değiştir',
+          coalesceKey: 'el:$elementId:$propKey',
+        ),
       ),
     );
   }
+
+  bool _isOverridden(String elementId, String propKey) =>
+      state.isEditingVariant &&
+      state.effective.isPropertyOverridden(elementId, propKey);
+
+  VoidCallback? _resetCallback(String elementId, String propKey) =>
+      _isOverridden(elementId, propKey)
+      ? () => ctrl.resetPropertyToBase(elementId, propKey)
+      : null;
 
   InputDecoration _propDecoration(
     String elementId,
     String propKey,
     String label,
   ) {
-    final overridden = state.effective.isPropertyOverridden(elementId, propKey);
+    final overridden = _isOverridden(elementId, propKey);
     return InputDecoration(
       labelText: overridden ? "$label • Base'den farklı" : label,
       isDense: true,
       border: const OutlineInputBorder(),
-      suffixIcon: overridden && state.isEditingVariant
+      suffixIcon: overridden
           ? IconButton(
               tooltip: "Base'e sıfırla",
               icon: const Icon(Icons.undo, size: 16, color: Color(0xFFF59E0B)),
@@ -612,141 +694,56 @@ class _MediaInspector extends StatelessWidget {
           onChanged: ctrl.updateBaseDefaultPrinter,
         ),
         const SizedBox(height: 10),
-        TextFormField(
-          key: ValueKey('mw_${media.widthUm}'),
-          initialValue: DotConverter.umToMm(media.widthUm).toStringAsFixed(1),
-          decoration: const InputDecoration(
-            labelText: 'Etiket Genişliği (mm)',
-            isDense: true,
-            border: OutlineInputBorder(),
+        TouchNumberStepper(
+          fieldKey: ValueKey('mw_${state.baseTemplate.id}'),
+          label: 'Etiket Genişliği (mm)',
+          value: DotConverter.umToMm(media.widthUm),
+          step: 1.0,
+          min: 10.0,
+          max: 300.0,
+          decimals: 1,
+          unit: 'mm',
+          onChanged: (mm) => ctrl.updateMediaSpec(
+            media.copyWith(widthUm: DotConverter.mmToUm(mm)),
+            coalesceKey: 'media:w',
           ),
-          onFieldSubmitted: (v) {
-            final mm = double.tryParse(v.replaceAll(',', '.'));
-            if (mm != null && mm > 5) {
-              ctrl.updateMediaSpec(
-                media.copyWith(widthUm: DotConverter.mmToUm(mm)),
-              );
-            }
-          },
         ),
         const SizedBox(height: 10),
-        TextFormField(
-          key: ValueKey('mh_${media.heightUm}'),
-          initialValue: DotConverter.umToMm(media.heightUm).toStringAsFixed(1),
-          decoration: const InputDecoration(
-            labelText: 'Etiket Yüksekliği (mm)',
-            isDense: true,
-            border: OutlineInputBorder(),
+        TouchNumberStepper(
+          fieldKey: ValueKey('mh_${state.baseTemplate.id}'),
+          label: 'Etiket Yüksekliği (mm)',
+          value: DotConverter.umToMm(media.heightUm),
+          step: 1.0,
+          min: 10.0,
+          max: 300.0,
+          decimals: 1,
+          unit: 'mm',
+          onChanged: (mm) => ctrl.updateMediaSpec(
+            media.copyWith(heightUm: DotConverter.mmToUm(mm)),
+            coalesceKey: 'media:h',
           ),
-          onFieldSubmitted: (v) {
-            final mm = double.tryParse(v.replaceAll(',', '.'));
-            if (mm != null && mm > 5) {
-              ctrl.updateMediaSpec(
-                media.copyWith(heightUm: DotConverter.mmToUm(mm)),
-              );
-            }
-          },
         ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<MediaSensorType>(
-          key: ValueKey('ms_${media.sensorType.name}'),
-          initialValue: media.sensorType,
-          decoration: const InputDecoration(
-            labelText: 'Sensör Türü',
-            isDense: true,
-            border: OutlineInputBorder(),
-          ),
-          items: const [
-            DropdownMenuItem(
-              value: MediaSensorType.gap,
-              child: Text('Aralıklı (Gap)'),
-            ),
-            DropdownMenuItem(
+        const SizedBox(height: 12),
+        TouchSegmentedTabs<MediaSensorType>(
+          label: 'Sensör Türü',
+          value: media.sensorType,
+          options: const [
+            TouchTabOption(value: MediaSensorType.gap, label: 'Gap'),
+            TouchTabOption(
               value: MediaSensorType.blackMark,
-              child: Text('Siyah İşaret (Black Mark)'),
+              label: 'Siyah İşaret',
             ),
-            DropdownMenuItem(
+            TouchTabOption(
               value: MediaSensorType.continuous,
-              child: Text('Sürekli Rulo'),
+              label: 'Sürekli',
             ),
           ],
-          onChanged: (s) {
-            if (s != null) ctrl.updateMediaSpec(media.copyWith(sensorType: s));
-          },
+          onChanged: (s) => ctrl.updateMediaSpec(media.copyWith(sensorType: s)),
         ),
         const Divider(height: 28),
         _AllTemplateVariablesSection(state: state, ctrl: ctrl),
         AllTemplateCountersSection(state: state, ctrl: ctrl),
       ],
-    );
-  }
-}
-
-/// TextField that commits both on Enter (`onSubmitted`) AND when focus leaves.
-class _CommitOnBlurTextField extends StatefulWidget {
-  const _CommitOnBlurTextField({
-    required this.fieldKey,
-    required this.initialValue,
-    required this.decoration,
-    required this.onCommit,
-    this.maxLines = 1,
-    this.keyboardType,
-  });
-
-  final Key fieldKey;
-  final String initialValue;
-  final InputDecoration decoration;
-  final ValueChanged<String> onCommit;
-  final int maxLines;
-  final TextInputType? keyboardType;
-
-  @override
-  State<_CommitOnBlurTextField> createState() => _CommitOnBlurTextFieldState();
-}
-
-class _CommitOnBlurTextFieldState extends State<_CommitOnBlurTextField> {
-  late final TextEditingController _controller;
-  late final FocusNode _focusNode;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
-    _focusNode = FocusNode()..addListener(_onFocusChange);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CommitOnBlurTextField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fieldKey != widget.fieldKey && !_focusNode.hasFocus) {
-      _controller.text = widget.initialValue;
-    }
-  }
-
-  void _onFocusChange() {
-    if (!_focusNode.hasFocus && _controller.text != widget.initialValue) {
-      widget.onCommit(_controller.text);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode
-      ..removeListener(_onFocusChange)
-      ..dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      focusNode: _focusNode,
-      maxLines: widget.maxLines,
-      keyboardType: widget.keyboardType,
-      decoration: widget.decoration,
-      onSubmitted: widget.onCommit,
     );
   }
 }
@@ -789,7 +786,7 @@ class _ElementVariableDefaultsSection extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         const Text(
-          'Varyasyon/yazdırma verisi boşsa bu değerler kullanılır (satır içi {{alan|değer}} de desteklenir).',
+          'Etiket/yazdırma verisi boşsa bu değerler kullanılır (satır içi {{alan|değer}} de desteklenir).',
           style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
         ),
         const SizedBox(height: 8),
@@ -804,14 +801,14 @@ class _ElementVariableDefaultsSection extends StatelessWidget {
     final varVal = state.activeVariant?.fieldValues[key] ?? '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: _CommitOnBlurTextField(
+      child: LiveTextField(
         fieldKey: ValueKey(
-          'vdef_${isVariant ? 'var' : 'base'}_${key}_${isVariant ? varVal : baseVal}',
+          'vdef_${isVariant ? state.activeVariant!.id : state.baseTemplate.id}_$key',
         ),
         initialValue: isVariant ? varVal : baseVal,
         decoration: InputDecoration(
           labelText: isVariant
-              ? '{{$key}} — Varyasyon Değeri'
+              ? '{{$key}} — Etiket Değeri'
               : '{{$key}} — Öntanımlı Değer',
           hintText: isVariant && baseVal.isNotEmpty
               ? 'Base varsayılan: $baseVal'
@@ -819,7 +816,7 @@ class _ElementVariableDefaultsSection extends StatelessWidget {
           isDense: true,
           border: const OutlineInputBorder(),
         ),
-        onCommit: (val) {
+        onChanged: (val) {
           if (isVariant) {
             ctrl.updateVariantFieldValue(key, val);
           } else {
@@ -886,9 +883,9 @@ class _AllTemplateVariablesSection extends StatelessWidget {
           for (final key in allKeys)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _CommitOnBlurTextField(
+              child: LiveTextField(
                 fieldKey: ValueKey(
-                  'all_vdef_${key}_${state.baseTemplate.defaultFieldValues[key] ?? ''}',
+                  'all_vdef_${state.baseTemplate.id}_$key',
                 ),
                 initialValue:
                     state.baseTemplate.defaultFieldValues[key] ?? '',
@@ -898,7 +895,7 @@ class _AllTemplateVariablesSection extends StatelessWidget {
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),
-                onCommit: (val) => ctrl.updateDefaultFieldValue(key, val),
+                onChanged: (val) => ctrl.updateDefaultFieldValue(key, val),
               ),
             ),
       ],
@@ -906,11 +903,9 @@ class _AllTemplateVariablesSection extends StatelessWidget {
   }
 }
 
-/// Dynamic Product Data Inspector displayed in Product (Variant) mode.
+/// Dynamic Label Data Inspector displayed in Label (Variant) mode.
 ///
-/// Automatically lists every `{{variable}}` discovered in the linked Base
-/// Template (`product_name`, `gtin`, `skt`, `lot`, `sku`, or any custom field),
-/// updates the canvas preview live, and exposes Base promotion/reset controls.
+/// Every `{{variable}}` field updates the canvas live on each keystroke.
 class _ProductDataInspector extends StatelessWidget {
   const _ProductDataInspector({
     required this.state,
@@ -936,14 +931,14 @@ class _ProductDataInspector extends StatelessWidget {
         Row(
           children: [
             const Icon(
-              Icons.inventory_2_outlined,
+              Icons.label_outlined,
               size: 18,
               color: Color(0xFF10B981),
             ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Ürün Verileri',
+                'Etiket Verileri',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -967,7 +962,7 @@ class _ProductDataInspector extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  "Bu üründe Base'den farklı yerleşim değişiklikleri var",
+                  "Bu etikette Base'den farklı yerleşim değişiklikleri var",
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
@@ -979,7 +974,7 @@ class _ProductDataInspector extends StatelessWidget {
                       onPressed: onPromoteToBase,
                       icon: const Icon(Icons.publish, size: 15),
                       label: const Text(
-                        "Base Şablona Kaydet",
+                        'Base Şablona Kaydet',
                         style: TextStyle(fontSize: 11),
                       ),
                       style: FilledButton.styleFrom(
@@ -1004,15 +999,15 @@ class _ProductDataInspector extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        _CommitOnBlurTextField(
-          fieldKey: ValueKey('vmeta_name_${variant.id}_${variant.name}'),
+        LiveTextField(
+          fieldKey: ValueKey('vmeta_name_${variant.id}'),
           initialValue: variant.name,
           decoration: const InputDecoration(
-            labelText: 'Ürün Adı',
+            labelText: 'Etiket Adı',
             isDense: true,
             border: OutlineInputBorder(),
           ),
-          onCommit: (val) {
+          onChanged: (val) {
             if (val.trim().isNotEmpty) {
               ctrl.updateVariantMetadata(name: val.trim());
             }
@@ -1027,7 +1022,7 @@ class _ProductDataInspector extends StatelessWidget {
             initialValue: variant.defaultPrinterIdOverride,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Ürüne Özel Yazıcı',
+              labelText: 'Etikete Özel Yazıcı',
               isDense: true,
               border: OutlineInputBorder(),
             ),
@@ -1068,7 +1063,7 @@ class _ProductDataInspector extends StatelessWidget {
         const SizedBox(height: 4),
         const Text(
           'Base şablondaki tüm {{değişken}} alanları burada otomatik listelenir. '
-          'Değişiklikler tuvalde anlık güncellenir.',
+          'Yazdığınız anda tuvalde canlı güncellenir.',
           style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
         ),
         const SizedBox(height: 10),
@@ -1081,20 +1076,18 @@ class _ProductDataInspector extends StatelessWidget {
           for (final key in keys)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _CommitOnBlurTextField(
-                fieldKey: ValueKey(
-                  'vfield_${variant.id}_${key}_${variant.fieldValues[key] ?? ''}',
-                ),
+              child: LiveTextField(
+                fieldKey: ValueKey('vfield_${variant.id}_$key'),
                 initialValue: variant.fieldValues[key] ?? '',
                 decoration: InputDecoration(
                   labelText: variableDisplayLabel(key),
                   hintText: (base.defaultFieldValues[key] ?? '').isNotEmpty
                       ? 'Base varsayılan: ${base.defaultFieldValues[key]}'
-                      : 'Bu ürüne özel değer girin',
+                      : 'Bu etikete özel değer girin',
                   isDense: true,
                   border: const OutlineInputBorder(),
                 ),
-                onCommit: (val) => ctrl.updateVariantFieldValue(key, val),
+                onChanged: (val) => ctrl.updateVariantFieldValue(key, val),
               ),
             ),
       ],

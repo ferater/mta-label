@@ -55,8 +55,8 @@ class _StudioShellState extends ConsumerState<StudioShell> {
     ),
     StudioModuleTab(
       id: 'products',
-      label: 'Ürünler',
-      icon: Icons.inventory_2_outlined,
+      label: 'Etiketler',
+      icon: Icons.label_outlined,
       builder: (goDesigner) => ProductsScreen(onOpenDesigner: goDesigner),
     ),
     StudioModuleTab(

@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/touch_inputs.dart';
 import '../print_center/print_prompt_panel.dart';
 import '../products/products_screen.dart';
 import 'canvas_geometry.dart';
@@ -869,7 +870,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
         content: Text(
           'Yaptığınız düzen değişiklikleri "${state.baseTemplate.name}" '
           'şablonuna kaydedilsin mi?\n\n'
-          'Bu şablona bağlı tüm ürünlere yansıyacaktır.',
+          'Bu şablona bağlı tüm etiketlere yansıyacaktır.',
         ),
         actions: [
           TextButton(
@@ -922,7 +923,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
         SnackBar(
           content: Text(
             linkedCount > 0
-                ? 'Base şablon kaydedildi — bağlı $linkedCount ürün güncellendi.'
+                ? 'Base şablon kaydedildi — bağlı $linkedCount etiket güncellendi.'
                 : 'Base şablon kaydedildi.',
           ),
         ),
@@ -940,7 +941,7 @@ class _DesignerScreenState extends ConsumerState<DesignerScreen> {
         title: const Text('Kaydedilmemiş Değişiklikler'),
         content: Text(
           state.isEditingVariant
-              ? '"${variantDisplayTitle(state.activeVariant!)}" ürününde kaydedilmemiş değişiklikler var.'
+              ? '"${variantDisplayTitle(state.activeVariant!)}" etiketinde kaydedilmemiş değişiklikler var.'
               : '"${state.baseTemplate.name}" Base şablonunda kaydedilmemiş değişiklikler var.',
         ),
         actions: [
@@ -1017,7 +1018,7 @@ class _SearchableProductPickerButton extends StatelessWidget {
         : allProducts.where((v) => v.id == activeVariantId).firstOrNull;
     final label = active != null
         ? variantDisplayTitle(active)
-        : 'Ürün Seç (${allProducts.length})';
+        : 'Etiket Seç (${allProducts.length})';
 
     return OutlinedButton(
       onPressed: allProducts.isEmpty
@@ -1128,7 +1129,7 @@ class _ProductSearchDialogState extends State<_ProductSearchDialog> {
                 autofocus: true,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search, size: 18),
-                  hintText: 'Ürün ara (ad, SKU, GTIN, şablon)...',
+                  hintText: 'Etiket ara (ad, SKU, GTIN, şablon)...',
                   border: const OutlineInputBorder(),
                   isDense: true,
                   suffixIcon: _query.isNotEmpty
@@ -1149,7 +1150,7 @@ class _ProductSearchDialogState extends State<_ProductSearchDialog> {
                     ? const Center(
                         child: Padding(
                           padding: EdgeInsets.all(20),
-                          child: Text('Eşleşen ürün bulunamadı.'),
+                          child: Text('Eşleşen etiket bulunamadı.'),
                         ),
                       )
                     : ListView.separated(
@@ -1232,7 +1233,7 @@ class _QuickPrintDialog extends StatefulWidget {
 
 class _QuickPrintDialogState extends State<_QuickPrintDialog> {
   late String? _selectedPrinterId;
-  late final TextEditingController _copiesCtrl;
+  int _copies = 1;
   CounterScope _counterScope = CounterScope.variant;
   Map<String, String> _runtimeData = const {};
   Map<String, int> _counterStartOverrides = const {};
@@ -1244,13 +1245,6 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
   void initState() {
     super.initState();
     _selectedPrinterId = widget.initialPrinterId;
-    _copiesCtrl = TextEditingController(text: '1');
-  }
-
-  @override
-  void dispose() {
-    _copiesCtrl.dispose();
-    super.dispose();
   }
 
   @override
@@ -1262,7 +1256,7 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
     final hasPromptFields = _varEngine
         .extractPromptFieldKeys(effective.elements)
         .isNotEmpty;
-    final copies = int.tryParse(_copiesCtrl.text.trim()) ?? 1;
+    final copies = _copies;
 
     return AlertDialog(
       title: const Text('Tasarımcıdan Hızlı Yazdır'),
@@ -1320,68 +1314,45 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
                 ],
                 onChanged: (v) => setState(() => _selectedPrinterId = v),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _copiesCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Kopya Adedi',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      onChanged: (_) => setState(() {}),
+              const SizedBox(height: 12),
+              TouchIntStepper(
+                label: 'Kopya Adedi',
+                value: _copies,
+                min: 1,
+                max: 100000,
+                presets: const [
+                  TouchNumberPreset(1),
+                  TouchNumberPreset(5),
+                  TouchNumberPreset(10),
+                  TouchNumberPreset(50),
+                ],
+                onChanged: (v) => setState(() => _copies = v),
+              ),
+              if (hasCounters) ...[
+                const SizedBox(height: 12),
+                TouchSegmentedTabs<CounterScope>(
+                  label: 'Sayaç Kapsamı',
+                  value: _counterScope,
+                  options: const [
+                    TouchTabOption(
+                      value: CounterScope.variant,
+                      label: 'Etikete Özel',
                     ),
-                  ),
-                  if (hasCounters) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<CounterScope>(
-                        initialValue: _counterScope,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Sayaç Kapsamı',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: CounterScope.variant,
-                            child: Text(
-                              'Ürüne Özel',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: CounterScope.base,
-                            child: Text(
-                              'Base Şablona Özel',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: CounterScope.global,
-                            child: Text(
-                              'Global',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() {
-                              _counterScope = v;
-                              _counterStartOverrides = const {};
-                            });
-                          }
-                        },
-                      ),
+                    TouchTabOption(
+                      value: CounterScope.base,
+                      label: 'Base Şablon',
+                    ),
+                    TouchTabOption(
+                      value: CounterScope.global,
+                      label: 'Global',
                     ),
                   ],
-                ],
-              ),
+                  onChanged: (v) => setState(() {
+                    _counterScope = v;
+                    _counterStartOverrides = const {};
+                  }),
+                ),
+              ],
               if (hasPromptFields || hasCounters) ...[
                 const Divider(height: 22),
                 PrintPromptPanel(
@@ -1425,8 +1396,7 @@ class _QuickPrintDialogState extends State<_QuickPrintDialog> {
                   context,
                   _QuickPrintResult(
                     printerId: _selectedPrinterId!,
-                    copies: (int.tryParse(_copiesCtrl.text.trim()) ?? 1)
-                        .clamp(1, 100000),
+                    copies: _copies.clamp(1, 100000),
                     counterScope: _counterScope,
                     runtimeData: _runtimeData,
                     counterStartOverrides: _counterStartOverrides,

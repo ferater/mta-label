@@ -409,7 +409,7 @@ class DesignerController extends StateNotifier<DesignerState> {
     state = state.copyWith(snapGridUm: um);
   }
 
-  void updateMediaSpec(MediaSpec nextMedia) {
+  void updateMediaSpec(MediaSpec nextMedia, {String? coalesceKey}) {
     final prev = _Snapshot(state.baseTemplate, state.activeVariant);
     final nextBase = state.baseTemplate.copyWith(
       media: nextMedia,
@@ -419,6 +419,7 @@ class DesignerController extends StateNotifier<DesignerState> {
       'Etiket boyutunu değiştir',
       prev,
       _Snapshot(nextBase, state.activeVariant),
+      coalesceKey: coalesceKey,
     );
   }
 
@@ -459,6 +460,7 @@ class DesignerController extends StateNotifier<DesignerState> {
       'Sayaç ayarı: $trimmedKey',
       prev,
       _Snapshot(nextBase, state.activeVariant),
+      coalesceKey: 'counter:$trimmedKey',
     );
   }
 
@@ -487,6 +489,7 @@ class DesignerController extends StateNotifier<DesignerState> {
       'Öntanımlı değer: $trimmedKey',
       prev,
       _Snapshot(nextBase, state.activeVariant),
+      coalesceKey: 'base_default:$trimmedKey',
     );
   }
 
@@ -511,9 +514,10 @@ class DesignerController extends StateNotifier<DesignerState> {
       updatedAt: DateTime.now().toUtc(),
     );
     _commit(
-      'Varyasyon değeri: $trimmedKey',
+      'Etiket değeri: $trimmedKey',
       prev,
       _Snapshot(state.baseTemplate, nextVar),
+      coalesceKey: 'variant_field:${v.id}:$trimmedKey',
     );
   }
 
@@ -546,9 +550,10 @@ class DesignerController extends StateNotifier<DesignerState> {
       updatedAt: DateTime.now().toUtc(),
     );
     _commit(
-      'Ürün bilgilerini güncelle',
+      'Etiket bilgilerini güncelle',
       prev,
       _Snapshot(state.baseTemplate, nextVar),
+      coalesceKey: 'variant_meta:${v.id}',
     );
   }
 
@@ -667,8 +672,13 @@ class DesignerController extends StateNotifier<DesignerState> {
     String elementId,
     Map<String, Object?> changes, {
     String description = 'Özellik güncelle',
+    String? coalesceKey,
   }) {
-    _commitBatchPropertyChanges({elementId: changes}, description: description);
+    _commitBatchPropertyChanges(
+      {elementId: changes},
+      description: description,
+      coalesceKey: coalesceKey,
+    );
   }
 
   /// Commits bounding box updates for 1 or N elements in ONE undoable Command.
@@ -1025,6 +1035,7 @@ class DesignerController extends StateNotifier<DesignerState> {
   void _commitBatchPropertyChanges(
     Map<String, Map<String, Object?>> batch, {
     required String description,
+    String? coalesceKey,
   }) {
     if (batch.isEmpty) return;
     final prev = _Snapshot(state.baseTemplate, state.activeVariant);
@@ -1043,7 +1054,12 @@ class DesignerController extends StateNotifier<DesignerState> {
         elements: nextElements,
         updatedAt: now,
       );
-      _commit(description, prev, _Snapshot(nextBase, null));
+      _commit(
+        description,
+        prev,
+        _Snapshot(nextBase, null),
+        coalesceKey: coalesceKey,
+      );
     } else {
       var nextVar = state.activeVariant!;
       for (final entry in batch.entries) {
@@ -1058,14 +1074,25 @@ class DesignerController extends StateNotifier<DesignerState> {
           );
         }
       }
-      _commit(description, prev, _Snapshot(state.baseTemplate, nextVar));
+      _commit(
+        description,
+        prev,
+        _Snapshot(state.baseTemplate, nextVar),
+        coalesceKey: coalesceKey,
+      );
     }
   }
 
-  void _commit(String description, _Snapshot before, _Snapshot after) {
+  void _commit(
+    String description,
+    _Snapshot before,
+    _Snapshot after, {
+    String? coalesceKey,
+  }) {
     final next = _history.run(
       LambdaEditorCommand<_Snapshot>(
         description: description,
+        coalesceKey: coalesceKey,
         onExecute: (_) => after,
         onUndo: (_) => before,
       ),

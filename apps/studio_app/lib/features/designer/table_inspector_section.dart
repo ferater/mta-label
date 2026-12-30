@@ -1,4 +1,5 @@
-/// Interactive TableElement & ImageElement property inspector sections (SRP).
+/// Interactive TableElement & ImageElement property inspector sections (SRP)
+/// using touch-friendly steppers, Word-style font sizing, and live cell editing.
 library;
 
 import 'dart:convert';
@@ -7,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
+import '../../core/widgets/touch_inputs.dart';
 import 'designer_controller.dart';
 
 /// Pure immutable helper resizing a 2D cell grid without losing existing cells.
@@ -68,11 +70,13 @@ class TableInspectorSection extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _StepperBox(
+              child: TouchIntStepper(
+                fieldKey: ValueKey('tbl_r_${element.id}'),
                 label: 'Satır',
                 value: element.rows,
                 min: 1,
                 max: 12,
+                compact: true,
                 onChanged: (nextRows) {
                   ctrl.updateElementProperties(
                     element.id,
@@ -85,17 +89,20 @@ class TableInspectorSection extends StatelessWidget {
                       ),
                     },
                     description: 'Tablo satır sayısını değiştir',
+                    coalesceKey: 'tbl:${element.id}:rows',
                   );
                 },
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _StepperBox(
+              child: TouchIntStepper(
+                fieldKey: ValueKey('tbl_c_${element.id}'),
                 label: 'Sütun',
                 value: element.columns,
                 min: 1,
                 max: 8,
+                compact: true,
                 onChanged: (nextCols) {
                   ctrl.updateElementProperties(
                     element.id,
@@ -108,6 +115,7 @@ class TableInspectorSection extends StatelessWidget {
                       ),
                     },
                     description: 'Tablo sütun sayısını değiştir',
+                    coalesceKey: 'tbl:${element.id}:cols',
                   );
                 },
               ),
@@ -115,52 +123,33 @@ class TableInspectorSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: TextFormField(
-                key: ValueKey('tbl_fs_${element.id}_${element.fontSizePt}'),
-                initialValue: element.fontSizePt.toStringAsFixed(1),
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Font (pt)',
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                ),
-                onFieldSubmitted: (v) {
-                  final pt = double.tryParse(v.replaceAll(',', '.'));
-                  if (pt != null && pt >= 4) {
-                    ctrl.updateElementProperties(element.id, {
-                      ElementPropertyKeys.fontSizePt: pt,
-                    });
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextFormField(
-                key: ValueKey('tbl_bw_${element.id}_${element.borderWidthUm}'),
-                initialValue: DotConverter.umToMm(
-                  element.borderWidthUm,
-                ).toStringAsFixed(2),
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Çizgi (mm)',
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                ),
-                onFieldSubmitted: (v) {
-                  final mm = double.tryParse(v.replaceAll(',', '.'));
-                  if (mm != null && mm >= 0.1) {
-                    ctrl.updateElementProperties(element.id, {
-                      ElementPropertyKeys.borderWidthUm: DotConverter.mmToUm(mm),
-                    });
-                  }
-                },
-              ),
-            ),
-          ],
+        TouchFontSizeField(
+          fieldKey: ValueKey('tbl_fs_${element.id}'),
+          label: 'Tablo Yazı Boyutu (pt)',
+          valuePt: element.fontSizePt,
+          onChanged: (pt) => ctrl.updateElementProperties(
+            element.id,
+            {ElementPropertyKeys.fontSizePt: pt},
+            description: 'Tablo yazı boyutunu değiştir',
+            coalesceKey: 'tbl:${element.id}:fs',
+          ),
+        ),
+        const SizedBox(height: 10),
+        TouchNumberStepper(
+          fieldKey: ValueKey('tbl_bw_${element.id}'),
+          label: 'Çizgi Kalınlığı (mm)',
+          value: DotConverter.umToMm(element.borderWidthUm),
+          step: 0.1,
+          min: 0.1,
+          max: 5.0,
+          decimals: 2,
+          unit: 'mm',
+          onChanged: (mm) => ctrl.updateElementProperties(
+            element.id,
+            {ElementPropertyKeys.borderWidthUm: DotConverter.mmToUm(mm)},
+            description: 'Tablo çizgi kalınlığını değiştir',
+            coalesceKey: 'tbl:${element.id}:bw',
+          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -176,10 +165,8 @@ class TableInspectorSection extends StatelessWidget {
                 for (var c = 0; c < matrix[r].length; c++) ...[
                   if (c > 0) const SizedBox(width: 4),
                   Expanded(
-                    child: TextFormField(
-                      key: ValueKey(
-                        'cell_${element.id}_${r}_${c}_${matrix[r][c]}',
-                      ),
+                    child: LiveTextField(
+                      fieldKey: ValueKey('cell_${element.id}_${r}_$c'),
                       initialValue: matrix[r][c],
                       style: const TextStyle(fontSize: 12),
                       decoration: InputDecoration(
@@ -191,7 +178,7 @@ class TableInspectorSection extends StatelessWidget {
                         ),
                         border: const OutlineInputBorder(),
                       ),
-                      onFieldSubmitted: (val) {
+                      onChanged: (val) {
                         ctrl.updateElementProperties(
                           element.id,
                           {
@@ -203,6 +190,7 @@ class TableInspectorSection extends StatelessWidget {
                             ),
                           },
                           description: 'Tablo hücresini düzenle',
+                          coalesceKey: 'tbl:${element.id}:cell:$r:$c',
                         );
                       },
                     ),
@@ -255,7 +243,9 @@ class ImageInspectorSection extends StatelessWidget {
           },
           icon: const Icon(Icons.upload_file, size: 18),
           label: Text(
-            element.base64Data.isEmpty ? 'Logo / Görsel Yükle' : 'Görseli Değiştir',
+            element.base64Data.isEmpty
+                ? 'Logo / Görsel Yükle'
+                : 'Görseli Değiştir',
           ),
         ),
         if (element.assetId.isNotEmpty)
@@ -267,43 +257,42 @@ class ImageInspectorSection extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<ImageDitheringMode>(
-          key: ValueKey('dith_${element.id}_${element.ditheringMode.name}'),
-          initialValue: element.ditheringMode,
-          decoration: const InputDecoration(
-            labelText: 'Termal 1-Bit Dönüşüm (Dithering)',
-            isDense: true,
-            border: OutlineInputBorder(),
-          ),
-          items: const [
-            DropdownMenuItem(
+        const SizedBox(height: 12),
+        TouchSegmentedTabs<ImageDitheringMode>(
+          label: 'Termal 1-Bit Dönüşüm',
+          value: element.ditheringMode,
+          options: const [
+            TouchTabOption(
               value: ImageDitheringMode.floydSteinberg,
-              child: Text('Floyd-Steinberg (Fotoğraf / Gri Ton)'),
+              label: 'Floyd-Steinberg',
             ),
-            DropdownMenuItem(
+            TouchTabOption(
               value: ImageDitheringMode.threshold,
-              child: Text('Keskin Eşik (Logo / İkon)'),
+              label: 'Keskin Eşik',
             ),
           ],
-          onChanged: (mode) {
-            if (mode != null) {
-              ctrl.updateElementProperties(element.id, {
-                ElementPropertyKeys.ditheringMode: mode.name,
-              });
-            }
-          },
+          onChanged: (mode) => ctrl.updateElementProperties(element.id, {
+            ElementPropertyKeys.ditheringMode: mode.name,
+          }),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            const Text('Siyah/Beyaz Eşik:', style: TextStyle(fontSize: 12)),
-            const Spacer(),
-            Text('${element.threshold}', style: const TextStyle(fontSize: 12)),
-          ],
+        TouchIntStepper(
+          fieldKey: ValueKey('img_thr_${element.id}'),
+          label: 'Siyah/Beyaz Eşik',
+          value: element.threshold,
+          min: 10,
+          max: 245,
+          step: 5,
+          compact: true,
+          onChanged: (v) => ctrl.updateElementProperties(
+            element.id,
+            {ElementPropertyKeys.threshold: v},
+            description: 'Görsel eşiğini değiştir',
+            coalesceKey: 'img:${element.id}:thr',
+          ),
         ),
         Slider(
-          value: element.threshold.toDouble().clamp(0, 255),
+          value: element.threshold.toDouble().clamp(10, 245),
           min: 10,
           max: 245,
           divisions: 47,
@@ -312,56 +301,11 @@ class ImageInspectorSection extends StatelessWidget {
               element.id,
               {ElementPropertyKeys.threshold: v.round()},
               description: 'Görsel eşiğini değiştir',
+              coalesceKey: 'img:${element.id}:thr',
             );
           },
         ),
       ],
-    );
-  }
-}
-
-class _StepperBox extends StatelessWidget {
-  const _StepperBox({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        children: [
-          Text('$label: ', style: const TextStyle(fontSize: 12)),
-          const Spacer(),
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.remove, size: 16),
-            onPressed: value > min ? () => onChanged(value - 1) : null,
-          ),
-          Text('$value', style: const TextStyle(fontWeight: FontWeight.w600)),
-          IconButton(
-            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.add, size: 16),
-            onPressed: value < max ? () => onChanged(value + 1) : null,
-          ),
-        ],
-      ),
     );
   }
 }

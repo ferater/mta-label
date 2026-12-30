@@ -8,6 +8,7 @@ import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
 import '../../core/printing/direct_tcp.dart';
+import '../../core/widgets/touch_inputs.dart';
 import '../products/products_screen.dart';
 import 'print_prompt_panel.dart';
 
@@ -23,18 +24,12 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
   String? _variantId;
   String? _runtimePrinterOverrideId;
   CounterScope _counterScope = CounterScope.variant;
-  final _copiesCtrl = TextEditingController(text: '1');
+  int _copies = 1;
   Map<String, String> _promptFieldOverrides = const {};
   Map<String, int> _counterStartOverrides = const {};
   bool _persistCounterOverrides = true;
   List<Map<String, String>> _batchRows = const [];
   bool _isPrinting = false;
-
-  @override
-  void dispose() {
-    _copiesCtrl.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +59,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
         varEngine
             .extractCounterKeys(effective.elements, printableOnly: true)
             .isNotEmpty;
-    final copies = int.tryParse(_copiesCtrl.text.trim()) ?? 1;
+    final copies = _copies;
     final resolvedPrinterId = resolver.resolveTargetPrinterId(
       base: base,
       variant: variant,
@@ -87,7 +82,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '1. Şablon & Ürün Varyasyonu Seçimi',
+                    '1. Şablon & Etiket Seçimi',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
@@ -115,7 +110,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
                     key: ValueKey('var_${base.id}_$_variantId'),
                     initialValue: variant?.id,
                     decoration: const InputDecoration(
-                      labelText: 'Ürün Varyasyonu (Opsiyonel)',
+                      labelText: 'Etiket (Opsiyonel)',
                       border: OutlineInputBorder(),
                     ),
                     items: [
@@ -172,53 +167,42 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
                     onChanged: (val) =>
                         setState(() => _runtimePrinterOverrideId = val),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _copiesCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Kopya Adedi',
-                            border: OutlineInputBorder(),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
+                  const SizedBox(height: 14),
+                  TouchIntStepper(
+                    label: 'Kopya Adedi',
+                    value: _copies,
+                    min: 1,
+                    max: 100000,
+                    presets: const [
+                      TouchNumberPreset(1),
+                      TouchNumberPreset(5),
+                      TouchNumberPreset(10),
+                      TouchNumberPreset(50),
+                    ],
+                    onChanged: (v) => setState(() => _copies = v),
+                  ),
+                  const SizedBox(height: 14),
+                  TouchSegmentedTabs<CounterScope>(
+                    label: 'Seri Sayaç Kapsamı',
+                    value: _counterScope,
+                    options: const [
+                      TouchTabOption(
+                        value: CounterScope.variant,
+                        label: 'Etikete Özel',
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonFormField<CounterScope>(
-                          initialValue: _counterScope,
-                          decoration: const InputDecoration(
-                            labelText: 'Seri Sayaç Kapsamı',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: CounterScope.variant,
-                              child: Text('Ürün Varyasyonuna Özel'),
-                            ),
-                            DropdownMenuItem(
-                              value: CounterScope.base,
-                              child: Text('Base Şablona Özel'),
-                            ),
-                            DropdownMenuItem(
-                              value: CounterScope.global,
-                              child: Text('Global (Tüm Etiketler)'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                _counterScope = v;
-                                _counterStartOverrides = const {};
-                              });
-                            }
-                          },
-                        ),
+                      TouchTabOption(
+                        value: CounterScope.base,
+                        label: 'Base Şablon',
+                      ),
+                      TouchTabOption(
+                        value: CounterScope.global,
+                        label: 'Global',
                       ),
                     ],
+                    onChanged: (v) => setState(() {
+                      _counterScope = v;
+                      _counterStartOverrides = const {};
+                    }),
                   ),
                 ],
               ),
@@ -377,7 +361,7 @@ class _PrintCenterScreenState extends ConsumerState<PrintCenterScreen> {
         printableOnly: true,
       );
       final scopes = {for (final k in counterKeys) k: _counterScope};
-      final copies = int.tryParse(_copiesCtrl.text) ?? 1;
+      final copies = _copies;
       final rows = _batchRows.isEmpty ? [const <String, String>{}] : _batchRows;
       var lastMsg = '';
       for (var i = 0; i < rows.length; i++) {

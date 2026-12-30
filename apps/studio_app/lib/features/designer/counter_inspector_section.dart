@@ -1,15 +1,16 @@
-/// Inspector widgets for `promptAtPrint` switch and `{{counter:...}}` defaults
-/// (startValue, step, padWidth, prefix, suffix).
+/// Inspector widgets for `promptAtPrint` touch toggle and `{{counter:...}}`
+/// defaults (`startValue`, `step`, `padWidth`, `prefix`, `suffix`).
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
+import '../../core/widgets/touch_inputs.dart';
 import 'designer_controller.dart';
 
-/// Displays the `Yazdırma Ekranında İste` switch (ONLY for elements containing
-/// `{{variable}}` or `{{counter:...}}` placeholders) and counter default editors
-/// for any `{{counter:...}}` tokens referenced by [element].
+/// Displays the `Yazdırma Ekranında İste` segmented tab toggle (ONLY for
+/// elements containing `{{variable}}` or `{{counter:...}}`) and counter default
+/// editors for any `{{counter:...}}` tokens referenced by [element].
 class ElementPromptAndCountersSection extends StatelessWidget {
   const ElementPromptAndCountersSection({
     super.key,
@@ -40,14 +41,14 @@ class ElementPromptAndCountersSection extends StatelessWidget {
       children: [
         const Divider(height: 22),
         if (hasPromptable) ...[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Yazdırma Ekranında İste'),
-            subtitle: const Text(
-              'Yazdırırken bu ögedeki değişken / sayaç değerini sorar',
-              style: TextStyle(fontSize: 11),
-            ),
+          TouchBoolTabs(
+            label: 'Yazdırma Ekranında İste',
+            subtitle:
+                'Yazdırırken bu ögedeki değişken / sayaç değerini sorar',
             value: element.promptAtPrint,
+            falseLabel: 'Hayır',
+            trueLabel: 'İste',
+            trueIcon: Icons.edit_note,
             onChanged: (v) => ctrl.updateElementProperties(
               element.id,
               {ElementPropertyKeys.promptAtPrint: v},
@@ -151,8 +152,7 @@ class AllTemplateCountersSection extends StatelessWidget {
   }
 }
 
-/// Reusable editor card for a single [CounterConfig] (`startValue`, `step`,
-/// `padWidth`, `prefix`, `suffix`).
+/// Reusable touch-friendly editor card for a single [CounterConfig].
 class CounterConfigEditorCard extends StatelessWidget {
   const CounterConfigEditorCard({
     super.key,
@@ -202,35 +202,38 @@ class CounterConfigEditorCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          TouchIntStepper(
+            fieldKey: ValueKey('cnt_start_$counterKey'),
+            label: 'Başlangıç Değeri',
+            value: config.startValue,
+            min: 0,
+            compact: true,
+            onChanged: (v) => onChanged(config.copyWith(startValue: v)),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: _CounterNumberField(
-                  fieldKey: ValueKey('cnt_start_${counterKey}_${config.startValue}'),
-                  label: 'Başlangıç',
-                  value: config.startValue,
-                  onCommit: (v) => onChanged(config.copyWith(startValue: v)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _CounterNumberField(
-                  fieldKey: ValueKey('cnt_step_${counterKey}_${config.step}'),
+                child: TouchIntStepper(
+                  fieldKey: ValueKey('cnt_step_$counterKey'),
                   label: 'Artış',
                   value: config.step,
-                  minValue: 1,
-                  onCommit: (v) => onChanged(config.copyWith(step: v)),
+                  min: 1,
+                  max: 1000,
+                  compact: true,
+                  onChanged: (v) => onChanged(config.copyWith(step: v)),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
-                child: _CounterNumberField(
-                  fieldKey: ValueKey('cnt_pad_${counterKey}_${config.padWidth}'),
+                child: TouchIntStepper(
+                  fieldKey: ValueKey('cnt_pad_$counterKey'),
                   label: 'Hane',
                   value: config.padWidth,
-                  minValue: 0,
-                  maxValue: 16,
-                  onCommit: (v) => onChanged(config.copyWith(padWidth: v)),
+                  min: 0,
+                  max: 16,
+                  compact: true,
+                  onChanged: (v) => onChanged(config.copyWith(padWidth: v)),
                 ),
               ),
             ],
@@ -239,179 +242,34 @@ class CounterConfigEditorCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _CounterTextField(
-                  fieldKey: ValueKey('cnt_pre_${counterKey}_${config.prefix}'),
-                  label: 'Ön Ek',
-                  value: config.prefix,
-                  onCommit: (v) => onChanged(config.copyWith(prefix: v)),
+                child: LiveTextField(
+                  fieldKey: ValueKey('cnt_pre_$counterKey'),
+                  initialValue: config.prefix,
+                  decoration: const InputDecoration(
+                    labelText: 'Ön Ek',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) => onChanged(config.copyWith(prefix: v)),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: _CounterTextField(
-                  fieldKey: ValueKey('cnt_suf_${counterKey}_${config.suffix}'),
-                  label: 'Son Ek',
-                  value: config.suffix,
-                  onCommit: (v) => onChanged(config.copyWith(suffix: v)),
+                child: LiveTextField(
+                  fieldKey: ValueKey('cnt_suf_$counterKey'),
+                  initialValue: config.suffix,
+                  decoration: const InputDecoration(
+                    labelText: 'Son Ek',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) => onChanged(config.copyWith(suffix: v)),
                 ),
               ),
             ],
           ),
         ],
       ),
-    );
-  }
-}
-
-class _CounterNumberField extends StatefulWidget {
-  const _CounterNumberField({
-    required this.fieldKey,
-    required this.label,
-    required this.value,
-    required this.onCommit,
-    this.minValue,
-    this.maxValue,
-  });
-
-  final Key fieldKey;
-  final String label;
-  final int value;
-  final ValueChanged<int> onCommit;
-  final int? minValue;
-  final int? maxValue;
-
-  @override
-  State<_CounterNumberField> createState() => _CounterNumberFieldState();
-}
-
-class _CounterNumberFieldState extends State<_CounterNumberField> {
-  late final TextEditingController _ctrl;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: widget.value.toString());
-    _focus = FocusNode()..addListener(_onFocus);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CounterNumberField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fieldKey != widget.fieldKey && !_focus.hasFocus) {
-      _ctrl.text = widget.value.toString();
-    }
-  }
-
-  void _onFocus() {
-    if (!_focus.hasFocus) _commit(_ctrl.text);
-  }
-
-  void _commit(String raw) {
-    final parsed = int.tryParse(raw.trim());
-    if (parsed == null) {
-      _ctrl.text = widget.value.toString();
-      return;
-    }
-    var clamped = parsed;
-    if (widget.minValue != null && clamped < widget.minValue!) {
-      clamped = widget.minValue!;
-    }
-    if (widget.maxValue != null && clamped > widget.maxValue!) {
-      clamped = widget.maxValue!;
-    }
-    if (clamped != widget.value) {
-      widget.onCommit(clamped);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focus
-      ..removeListener(_onFocus)
-      ..dispose();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _ctrl,
-      focusNode: _focus,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
-      onSubmitted: _commit,
-    );
-  }
-}
-
-class _CounterTextField extends StatefulWidget {
-  const _CounterTextField({
-    required this.fieldKey,
-    required this.label,
-    required this.value,
-    required this.onCommit,
-  });
-
-  final Key fieldKey;
-  final String label;
-  final String value;
-  final ValueChanged<String> onCommit;
-
-  @override
-  State<_CounterTextField> createState() => _CounterTextFieldState();
-}
-
-class _CounterTextFieldState extends State<_CounterTextField> {
-  late final TextEditingController _ctrl;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: widget.value);
-    _focus = FocusNode()..addListener(_onFocus);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CounterTextField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.fieldKey != widget.fieldKey && !_focus.hasFocus) {
-      _ctrl.text = widget.value;
-    }
-  }
-
-  void _onFocus() {
-    if (!_focus.hasFocus && _ctrl.text != widget.value) {
-      widget.onCommit(_ctrl.text);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focus
-      ..removeListener(_onFocus)
-      ..dispose();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _ctrl,
-      focusNode: _focus,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
-      onSubmitted: widget.onCommit,
     );
   }
 }

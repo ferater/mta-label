@@ -17,7 +17,21 @@ const Set<String> _noCacheEntryFiles = {
   'main.dart.js',
   'main.dart.mjs',
   'main.dart.wasm',
+  'FontManifest.json',
+  'AssetManifest.json',
+  'AssetManifest.bin.json',
+  'AssetManifest.bin',
+  'version.json',
 };
+
+bool _shouldBypassCache(String reqPath) {
+  final baseName = p.basename(reqPath);
+  if (_noCacheEntryFiles.contains(baseName)) return true;
+  final ext = p.extension(baseName).toLowerCase();
+  // Tree-shaken MaterialIcons-Regular.otf changes on every build that adds an
+  // icon; never let browsers serve stale font subsets.
+  return ext == '.otf' || ext == '.ttf' || ext == '.woff' || ext == '.woff2';
+}
 
 /// Serves the Flutter Web bundle from [webDir] on the same origin as `/api/*`
 /// and `/ws/*`, eliminating CORS and Chromium Private Network Access (PNA).
@@ -43,11 +57,10 @@ Handler createFlutterWebHandler(String webDir) {
   final indexFile = File(p.join(dir.path, 'index.html'));
 
   Response decorateHeaders(Response response, String reqPath) {
-    final baseName = p.basename(reqPath);
     final extra = <String, String>{
       'cross-origin-opener-policy': 'same-origin',
       'cross-origin-embedder-policy': 'credentialless',
-      if (_noCacheEntryFiles.contains(baseName))
+      if (_shouldBypassCache(reqPath))
         'cache-control': 'no-cache, no-store, must-revalidate',
     };
     return response.change(headers: extra);

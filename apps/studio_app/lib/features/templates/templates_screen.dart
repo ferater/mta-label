@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mta_label_domain/mta_label_domain.dart';
 
 import '../../app/providers.dart';
+import '../../core/widgets/touch_inputs.dart';
 import '../designer/designer_controller.dart';
 import '../products/products_screen.dart';
 
@@ -105,14 +106,14 @@ class TemplatesScreen extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '"${variantDisplayTitle(created)}" ürünü "${base.name}" şablonuna bağlandı.',
+                                  '"${variantDisplayTitle(created)}" etiketi "${base.name}" şablonuna bağlandı.',
                                 ),
                               ),
                             );
                           }
                         },
                         icon: const Icon(Icons.add_box_outlined, size: 18),
-                        label: const Text('Ürün Ekle'),
+                        label: const Text('Etiket Ekle'),
                       ),
                       const SizedBox(width: 8),
                       FilledButton.icon(
@@ -161,15 +162,15 @@ class TemplatesScreen extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           children.isEmpty
-                              ? 'Bu şablona bağlı ürün yok.'
-                              : 'Bağlı Ürünler (${children.length}) — Base kaydedildiğinde yerleşimleri otomatik güncellenir:',
+                              ? 'Bu şablona bağlı etiket yok.'
+                              : 'Bağlı Etiketler (${children.length}) — Base kaydedildiğinde yerleşimleri otomatik güncellenir:',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
                       if (children.isNotEmpty)
                         TextButton(
                           onPressed: onOpenProducts,
-                          child: const Text('Tüm Ürünler →'),
+                          child: const Text('Tüm Etiketler →'),
                         ),
                     ],
                   ),
@@ -214,8 +215,8 @@ class TemplatesScreen extends ConsumerWidget {
     List<PrinterProfile> printers,
   ) async {
     final nameCtrl = TextEditingController();
-    final widthCtrl = TextEditingController(text: '80');
-    final heightCtrl = TextEditingController(text: '80');
+    var wMm = 80.0;
+    var hMm = 80.0;
     String? selectedPrinterId = printers.isNotEmpty ? printers.first.id : null;
 
     final created = await showDialog<bool>(
@@ -223,61 +224,68 @@ class TemplatesScreen extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           title: const Text('Yeni Base Şablon'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Şablon Adı',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Şablon Adı',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: widthCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Genişlik (mm)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TouchNumberStepper(
+                        label: 'Genişlik (mm)',
+                        value: wMm,
+                        step: 1.0,
+                        min: 10.0,
+                        max: 300.0,
+                        decimals: 0,
+                        unit: 'mm',
+                        compact: true,
+                        onChanged: (v) => setState(() => wMm = v),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: heightCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Yükseklik (mm)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TouchNumberStepper(
+                        label: 'Yükseklik (mm)',
+                        value: hMm,
+                        step: 1.0,
+                        min: 10.0,
+                        max: 300.0,
+                        decimals: 0,
+                        unit: 'mm',
+                        compact: true,
+                        onChanged: (v) => setState(() => hMm = v),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String?>(
-                initialValue: selectedPrinterId,
-                decoration: const InputDecoration(
-                  labelText: 'Varsayılan Yazıcı',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+                  ],
                 ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Atanmamış')),
-                  for (final p in printers)
-                    DropdownMenuItem(value: p.id, child: Text(p.name)),
-                ],
-                onChanged: (v) => setState(() => selectedPrinterId = v),
-              ),
-            ],
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  initialValue: selectedPrinterId,
+                  decoration: const InputDecoration(
+                    labelText: 'Varsayılan Yazıcı',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Atanmamış')),
+                    for (final p in printers)
+                      DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  ],
+                  onChanged: (v) => setState(() => selectedPrinterId = v),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -295,8 +303,6 @@ class TemplatesScreen extends ConsumerWidget {
 
     if (created != true || nameCtrl.text.trim().isEmpty) return;
     final now = DateTime.now().toUtc();
-    final wMm = double.tryParse(widthCtrl.text) ?? 80;
-    final hMm = double.tryParse(heightCtrl.text) ?? 80;
     final base = BaseTemplate(
       id: 'base_${now.microsecondsSinceEpoch}',
       name: nameCtrl.text.trim(),
@@ -320,12 +326,8 @@ class TemplatesScreen extends ConsumerWidget {
     List<PrinterProfile> printers,
   ) async {
     final nameCtrl = TextEditingController(text: base.name);
-    final widthCtrl = TextEditingController(
-      text: DotConverter.umToMm(base.media.widthUm).toStringAsFixed(0),
-    );
-    final heightCtrl = TextEditingController(
-      text: DotConverter.umToMm(base.media.heightUm).toStringAsFixed(0),
-    );
+    var wMm = DotConverter.umToMm(base.media.widthUm);
+    var hMm = DotConverter.umToMm(base.media.heightUm);
     String? selectedPrinterId = printers.any((p) => p.id == base.defaultPrinterId)
         ? base.defaultPrinterId
         : null;
@@ -348,35 +350,39 @@ class TemplatesScreen extends ConsumerWidget {
                     isDense: true,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: widthCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Genişlik (mm)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
+                      child: TouchNumberStepper(
+                        label: 'Genişlik (mm)',
+                        value: wMm,
+                        step: 1.0,
+                        min: 10.0,
+                        max: 300.0,
+                        decimals: 1,
+                        unit: 'mm',
+                        compact: true,
+                        onChanged: (v) => setState(() => wMm = v),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: TextField(
-                        controller: heightCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Yükseklik (mm)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
+                      child: TouchNumberStepper(
+                        label: 'Yükseklik (mm)',
+                        value: hMm,
+                        step: 1.0,
+                        min: 10.0,
+                        max: 300.0,
+                        decimals: 1,
+                        unit: 'mm',
+                        compact: true,
+                        onChanged: (v) => setState(() => hMm = v),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
                   initialValue: selectedPrinterId,
                   isExpanded: true,
@@ -420,12 +426,6 @@ class TemplatesScreen extends ConsumerWidget {
     );
 
     if (updated != true || nameCtrl.text.trim().isEmpty) return;
-    final wMm =
-        double.tryParse(widthCtrl.text) ??
-        DotConverter.umToMm(base.media.widthUm);
-    final hMm =
-        double.tryParse(heightCtrl.text) ??
-        DotConverter.umToMm(base.media.heightUm);
     final nextBase = base.copyWith(
       name: nameCtrl.text.trim(),
       defaultPrinterId: selectedPrinterId,

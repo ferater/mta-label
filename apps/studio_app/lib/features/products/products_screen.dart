@@ -140,7 +140,7 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
   Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _errorText = 'Ürün adı zorunludur.');
+      setState(() => _errorText = 'Etiket adı zorunludur.');
       return;
     }
 
@@ -161,10 +161,6 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
         if (val.isNotEmpty) {
           nextFields[k] = val;
         }
-      }
-      if (keys.contains('product_name') &&
-          !nextFields.containsKey('product_name')) {
-        nextFields['product_name'] = name;
       }
 
       // SKU is derived ONLY if the template actually defines {{sku}} (or existing had one)
@@ -216,8 +212,8 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
     return AlertDialog(
       title: Text(
         existing == null
-            ? 'Yeni Ürün Ekle'
-            : 'Ürün Verilerini Düzenle — ${variantDisplayTitle(existing)}',
+            ? 'Yeni Etiket Ekle'
+            : 'Etiket Verilerini Düzenle — ${variantDisplayTitle(existing)}',
       ),
       content: SizedBox(
         width: 460,
@@ -261,7 +257,7 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
                 enabled: !_isSaving,
                 autofocus: existing == null,
                 decoration: InputDecoration(
-                  labelText: 'Ürün Adı *',
+                  labelText: 'Etiket Adı *',
                   hintText: 'Örn: Çiğ Köfte 500g',
                   border: const OutlineInputBorder(),
                   isDense: true,
@@ -270,12 +266,6 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
                 onChanged: (v) {
                   if (_errorText != null && v.trim().isNotEmpty) {
                     setState(() => _errorText = null);
-                  }
-                  if (existing == null) {
-                    final nameField = _fieldControllers['product_name'];
-                    if (nameField != null && nameField.text.isEmpty) {
-                      nameField.text = v;
-                    }
                   }
                 },
                 onSubmitted: (_) => _submit(),
@@ -286,7 +276,7 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
                   initialValue: _printerOverrideId,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Ürüne Özel Yazıcı (Opsiyonel)',
+                    labelText: 'Etikete Özel Yazıcı (Opsiyonel)',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -363,7 +353,7 @@ class _ProductVariantDialogState extends ConsumerState<_ProductVariantDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.save, size: 18),
-          label: Text(existing == null ? 'Ürünü Oluştur' : 'Kaydet'),
+          label: Text(existing == null ? 'Etiketi Oluştur' : 'Kaydet'),
         ),
       ],
     );
@@ -407,7 +397,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ürünler (Varyasyonlar)'),
+        title: const Text('Etiketler'),
         actions: [
           FilledButton.icon(
             onPressed: ws.baseTemplates.isEmpty
@@ -426,14 +416,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            '"${variantDisplayTitle(created)}" ürünü oluşturuldu.',
+                            '"${variantDisplayTitle(created)}" etiketi oluşturuldu.',
                           ),
                         ),
                       );
                     }
                   },
             icon: const Icon(Icons.add),
-            label: const Text('Yeni Ürün Ekle'),
+            label: const Text('Yeni Etiket Ekle'),
           ),
           const SizedBox(width: 12),
         ],
@@ -449,7 +439,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                   child: TextField(
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search, size: 19),
-                      hintText: 'Ürün adı, SKU, GTIN veya lot ile ara...',
+                      hintText: 'Etiket adı, SKU, GTIN veya lot ile ara...',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
@@ -491,8 +481,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 ? Center(
                     child: Text(
                       ws.variants.isEmpty
-                          ? 'Henüz ürün eklenmedi. "Yeni Ürün Ekle" ile bir Base şablona ürün bağlayın.'
-                          : 'Arama kriterine uyan ürün bulunamadı.',
+                          ? 'Henüz etiket eklenmedi. "Yeni Etiket Ekle" ile bir Base şablona etiket bağlayın.'
+                          : 'Arama kriterine uyan etiket bulunamadı.',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   )
@@ -599,7 +589,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                                               ).showSnackBar(
                                                 SnackBar(
                                                   content: Text(
-                                                    '"${variantDisplayTitle(updated)}" ürün verileri kaydedildi.',
+                                                    '"${variantDisplayTitle(updated)}" etiket verileri kaydedildi.',
                                                   ),
                                                 ),
                                               );
@@ -629,7 +619,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   IconButton(
-                                    tooltip: 'Ürünü Sil',
+                                    tooltip: 'Etiketi Sil',
                                     icon: const Icon(
                                       Icons.delete_outline,
                                       size: 20,
@@ -686,9 +676,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ürünü Sil'),
+        title: const Text('Etiketi Sil'),
         content: Text(
-          '"${variantDisplayTitle(variant)}" ürününü silmek istediğinize emin misiniz?',
+          '"${variantDisplayTitle(variant)}" etiketini silmek istediğinize emin misiniz?',
         ),
         actions: [
           TextButton(
